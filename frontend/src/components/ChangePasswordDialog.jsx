@@ -5,9 +5,11 @@ import { Label } from "./ui/label";
 import { Button } from "./ui/button";
 import { api } from "../lib/api";
 import { toast } from "sonner";
+import { useAuth } from "../lib/auth";
 import { EyeIcon, EyeSlashIcon, LockKeyIcon } from "@phosphor-icons/react";
 
 export default function ChangePasswordDialog({ open, onOpenChange }) {
+  const { setSession } = useAuth();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -41,7 +43,9 @@ export default function ChangePasswordDialog({ open, onOpenChange }) {
     }
     setLoading(true);
     try {
-      await api.post("/auth/change-password", { current_password: current, new_password: next });
+      const { data } = await api.post("/auth/change-password", { current_password: current, new_password: next });
+      // The server revokes all older sessions; keep this one signed in with the fresh token.
+      if (data?.token) setSession(data.token);
       toast.success("Password changed successfully");
       reset();
       onOpenChange(false);

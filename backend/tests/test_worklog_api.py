@@ -1,8 +1,10 @@
 """Smart WorkLog AI — backend API tests"""
 import os, uuid, time, pytest, requests
 
-BASE = os.environ.get('REACT_APP_BACKEND_URL') or open('/app/frontend/.env').read().split('REACT_APP_BACKEND_URL=')[1].splitlines()[0]
-BASE = BASE.rstrip('/')
+# Live end-to-end tests: only run when pointed at a deployed backend, e.g.
+#   WORKLOG_E2E_URL=https://staging.example.com pytest backend/tests/test_worklog_api.py
+BASE = os.environ.get('WORKLOG_E2E_URL', '').rstrip('/')
+pytestmark = pytest.mark.skipif(not BASE, reason="set WORKLOG_E2E_URL to run live API tests")
 API = f"{BASE}/api"
 
 def rnd():

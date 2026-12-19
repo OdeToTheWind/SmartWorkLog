@@ -1,6 +1,6 @@
 # Smart WorkLog AI — Environment Variables & API Keys Reference
 
-> ⚠ **This file contains all secrets, API keys, and webhook URLs in one place.** Keep it private. Do NOT commit this to GitHub — Emergent's GitHub push automatically excludes `.env` files and any file matching `*credentials*` or `*secret*`. If you copy this file, store it in your password manager.
+> ⚠ **Template only — never put real secrets in this file.** Real values belong in the deployed `.env` files and your password manager. The values once committed here were public and must be rotated (see `SECURITY.md`).
 
 ---
 
@@ -15,19 +15,19 @@ DB_NAME=test_database
 CORS_ORIGINS=*
 
 # === JWT (auth) ===
-JWT_SECRET=smart-worklog-ai-secret-change-in-prod-9f8a7b6c5d4e3f2a1
+JWT_SECRET=<generate with: openssl rand -hex 32>
 
 # === AI: Google Gemini 2.5 Flash (direct Google AI Studio key) ===
-GEMINI_API_KEY=AIzaSyBmM1ree1mHi7ZMgrff56swtOOk-ZpMBHo
+GEMINI_API_KEY=<your Google AI Studio key>
 
 # === Emergent managed object storage (file/photo uploads + PDF reports) ===
-EMERGENT_LLM_KEY=sk-emergent-3844d9677E35a30533
+EMERGENT_LLM_KEY=<your Emergent universal key>
 
 # === Telegram bot (live) ===
-TELEGRAM_BOT_TOKEN=8725056503:AAH_sI9P6ZnwI2Zp4YGKdPo5346_M6XkgT8
+TELEGRAM_BOT_TOKEN=<token from @BotFather>
 
 # === Make.com integration ===
-MAKE_WEBHOOK_SECRET=worklog-make-secret-9f8a7b
+MAKE_WEBHOOK_SECRET=<generate with: openssl rand -hex 24>
 MAKE_DIGEST_WEBHOOK_URL=https://hook.eu1.make.com/4jqth45hoihq26lbo35v9ubcj5g55ygb
 MAKE_WEEKLY_PDF_WEBHOOK_URL=https://hook.eu1.make.com/9ckspuennpf6nab19att2fv14rvdw174
 
@@ -49,7 +49,7 @@ PUBLIC_BASE_URL=https://task-intelligence-13.preview.emergentagent.com
 JIRA_CLIENT_ID=
 JIRA_CLIENT_SECRET=
 JIRA_REDIRECT_URI=https://task-intelligence-13.preview.emergentagent.com/integrations/jira/callback
-JIRA_OAUTH_STATE_SECRET=worklog-jira-oauth-state-change-me
+JIRA_OAUTH_STATE_SECRET=<random string>
 ```
 
 ---
@@ -72,8 +72,8 @@ WDS_SOCKET_PORT=443
 
 | Account                 | Email                          | Password    | Role        | Notes                                  |
 | ----------------------- | ------------------------------ | ----------- | ----------- | -------------------------------------- |
-| **HR (real, demo)**     | `bhargavi.badal@gmail.com`     | `hakuna2026`| `hr`        | Company Hakuna Matata, IST timezone    |
-| Super Admin (test)      | `admin@acme.com`               | `pass1234`  | `super_admin` | Test company Acme with seeded data    |
+| **HR (real, demo)**     | `hr@example.com`     | `<password>`| `hr`        | Company Hakuna Matata, IST timezone    |
+| Super Admin (test)      | `admin@acme.com`               | `<password>`  | `super_admin` | Test company Acme with seeded data    |
 
 ---
 
@@ -98,7 +98,7 @@ WDS_SOCKET_PORT=443
 ## Telegram bot details
 
 - **Bot username**: `@smartworklogbot`
-- **Bot ID**: `8725056503`
+- **Bot ID**: the number before the colon in your bot token
 - **Webhook URL** (auto-registered on backend startup): `<PUBLIC_BASE_URL>/api/telegram/webhook`
 - **Registered slash commands** (visible in Telegram client):
   - `/tasks` — list my open tasks
@@ -111,17 +111,19 @@ WDS_SOCKET_PORT=443
   - `/criticaltasks` — supervisor/HR: list critical tasks
 
 ### Manually inspect or reset the Telegram webhook
+
+> The backend only accepts webhook calls that carry Telegram's secret token. If you register the webhook by hand, set `TELEGRAM_WEBHOOK_SECRET` explicitly in `backend/.env` and pass the same value as `secret_token` — or simply restart the backend, which re-registers the webhook (with the secret) on startup.
 ```bash
 # Check current webhook
-curl "https://api.telegram.org/bot8725056503:AAH_sI9P6ZnwI2Zp4YGKdPo5346_M6XkgT8/getWebhookInfo"
+curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getWebhookInfo"
 
 # Set webhook (auto-done by backend on startup if PUBLIC_BASE_URL is set)
-curl -X POST "https://api.telegram.org/bot8725056503:AAH_sI9P6ZnwI2Zp4YGKdPo5346_M6XkgT8/setWebhook" \
+curl -X POST "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" \
   -H "Content-Type: application/json" \
-  -d '{"url":"https://task-intelligence-13.emergent.host/api/telegram/webhook"}'
+  -d '{"url":"https://task-intelligence-13.emergent.host/api/telegram/webhook","secret_token":"'"$TELEGRAM_WEBHOOK_SECRET"'"}'
 
 # Remove webhook (puts bot back into MOCKED state)
-curl -X POST "https://api.telegram.org/bot8725056503:AAH_sI9P6ZnwI2Zp4YGKdPo5346_M6XkgT8/deleteWebhook"
+curl -X POST "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/deleteWebhook"
 ```
 
 ---
@@ -137,7 +139,7 @@ curl -X POST "https://api.telegram.org/bot8725056503:AAH_sI9P6ZnwI2Zp4YGKdPo5346
   "timezone": "Asia/Kolkata",
   "digest": "Our team had a productive day...",
   "hr_recipients": [
-    {"name": "Bhargavi Badal", "email": "bhargavi.badal@gmail.com", "telegram_chat_id": "1028955327", "telegram_username": "@questsong"}
+    {"name": "HR User", "email": "hr@example.com", "telegram_chat_id": "<numeric chat id>", "telegram_username": "@your_handle"}
   ],
   "generated_at": "2026-05-12T12:30:00+00:00"
 }
@@ -166,8 +168,8 @@ curl -X POST "https://api.telegram.org/bot8725056503:AAH_sI9P6ZnwI2Zp4YGKdPo5346
 | --------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Backend liveness      | `https://task-intelligence-13.emergent.host/api/`                                                          |
 | Frontend              | `https://task-intelligence-13.emergent.host/login`                                                         |
-| Telegram bot info     | `https://api.telegram.org/bot8725056503:AAH_sI9P6ZnwI2Zp4YGKdPo5346_M6XkgT8/getMe`                         |
-| Telegram webhook info | `https://api.telegram.org/bot8725056503:AAH_sI9P6ZnwI2Zp4YGKdPo5346_M6XkgT8/getWebhookInfo`                |
+| Telegram bot info     | `https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getMe`                         |
+| Telegram webhook info | `https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getWebhookInfo`                |
 | Manual digest run     | `POST /api/admin/run-digest-now` (HR/super_admin auth)                                                     |
 
 ---

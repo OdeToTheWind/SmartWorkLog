@@ -25,10 +25,17 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   };
 
-  const logout = () => {
+  const logout = async () => {
     localStorage.removeItem("worklog_token");
     localStorage.removeItem("worklog_user");
     setUser(null);
+    // Drop anything the service worker cached so the next person on this device sees nothing
+    try {
+      if (window.caches) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((k) => window.caches.delete(k)));
+      }
+    } catch {}
     window.location.href = "/login";
   };
 

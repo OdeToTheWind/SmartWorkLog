@@ -234,7 +234,7 @@ curl -s https://worklog.yourcompany.com/api/ | jq    # → {"app": "Smart WorkLo
 # Login works with existing credentials
 curl -s -X POST https://worklog.yourcompany.com/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@acme.com","password":"pass1234"}' | jq
+  -d '{"email":"admin@acme.com","password":"<password>"}' | jq
 
 # Open the app in a browser → log in → check Dashboard / Tasks / People
 # Service worker auto-updates within ~30s; if not, DevTools → Application → Service Workers → Unregister, then hard-refresh
@@ -276,7 +276,7 @@ Once the new server is verified and team is using it:
 | Frontend loads, API calls fail with CORS         | `CORS_ORIGINS` doesn't include new domain        | Set `CORS_ORIGINS="https://worklog.yourcompany.com"` in backend `.env`, restart backend                        |
 | MIME type "text/html" for CSS/JS                 | Service worker serving stale `index.html`         | Already fixed in `sw.js` v3 (network-first). User: hard refresh / unregister SW once                            |
 | Login returns 500                                 | MongoDB connection failing                       | Check `MONGO_URL`. For Atlas, ensure VPS IP is in the Atlas IP whitelist                                       |
-| Telegram bot not responding                      | Old webhook still pointing at Emergent          | `curl -X POST https://api.telegram.org/bot$TOKEN/setWebhook?url=https://worklog.yourcompany.com/api/telegram/webhook` |
+| Telegram bot not responding                      | Old webhook still pointing at Emergent          | `curl -X POST https://api.telegram.org/bot$TOKEN/setWebhook?url=https://worklog.yourcompany.com/api/telegram/webhook&secret_token=$TELEGRAM_WEBHOOK_SECRET` |
 | Make.com scenarios silently failing              | Old webhook URLs                                  | Update each scenario's HTTP-request URL                                                                        |
 | Jira "Connect" fails with `redirect_uri_mismatch`| Atlassian app still expects the old URL          | Update Callback URL in Atlassian console; users must re-connect                                                |
 | Friday PDF emails missing                        | `PUBLIC_BASE_URL` still pointing at Emergent     | Update `.env` and restart backend                                                                              |

@@ -49,8 +49,8 @@ Open the URL in any modern browser:
 - Preview / dev: https://task-intelligence-13.preview.emergentagent.com
 
 Default seeded credentials (change on first login):
-- **Super Admin** — `admin@acme.com` / `pass1234`
-- **HR Manager** — `bhargavi.b@gmail.com` / `Hello102938`
+- **Super Admin** — `admin@acme.com` / `<password>`
+- **HR Manager** — `hr@example.com` / `<password>`
 
 ### 2) The Android App (Internal Distribution)
 
@@ -71,7 +71,7 @@ Full APK build + distribution guide: [`PLAYSTORE_UPLOAD.md`](./PLAYSTORE_UPLOAD.
 ### Core
 - **6-role RBAC**: Super Admin > HR Manager > Supervisor > Developer > Team Member > Employee
 - **Multi-tenant data isolation** — every record scoped to `company_id` (queryable only by the same tenant)
-- **JWT-based auth** — 30-day token, bcrypt password hashing
+- **JWT-based auth** — 7-day token re-validated against the database on every request (deactivation, role changes and password/email changes take effect immediately), bcrypt password hashing, login rate limiting
 - **5 role-specific dashboards** — each shows what *that* role actually cares about
 
 ### Daily updates & AI
@@ -264,17 +264,22 @@ Preference persisted in `localStorage.worklog_theme`. Status-bar meta tags also 
 
 ## Telegram bot
 
-After setting `TELEGRAM_BOT_TOKEN`, the backend auto-registers the webhook at startup. Users link their account by DM'ing `/start <email>` (or `/start` if their phone number is on file).
+After setting `TELEGRAM_BOT_TOKEN` and `PUBLIC_BASE_URL`, the backend registers the webhook at startup **with a secret token** (`TELEGRAM_WEBHOOK_SECRET`, derived from the bot token if not set). Requests without Telegram's `X-Telegram-Bot-Api-Secret-Token` header are rejected, so nobody can forge messages on behalf of a user. Only private chats are handled.
+
+Linking: the user saves their `@username` (or numeric chat id) on the **History** page, then sends `/start` to the bot, which binds the chat automatically. A Telegram account can be linked to only one WorkLog user.
 
 Commands:
-| Command       | What it does                                                                                 |
-| ------------- | -------------------------------------------------------------------------------------------- |
-| `/start`      | Link Telegram chat to user account                                                           |
-| `/today`      | Submit today's daily update (free text afterward → AI parses)                                |
-| `/newtask`    | Natural language → structured task ("ship auth fix by Friday high priority")                 |
-| `/leave`      | Request leave (`/leave 2026-03-04 to 2026-03-05 family wedding`)                             |
-| `/status`     | Get a 1-line summary of your team's day (supervisor only)                                    |
-| `/help`       | Command list                                                                                 |
+| Command / text                    | What it does                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------ |
+| `/start`                          | Link the chat (first time) / show help                                         |
+| `/tasks`                          | List your open tasks                                                           |
+| `/newtask <text>` or `new task: …` | Natural language → structured task ("ship auth fix by Friday high priority")  |
+| `/acknowledge`                    | Acknowledge your oldest unacknowledged critical task                          |
+| `/leave`                          | Request leave for tomorrow                                                     |
+| `/teamstatus`                     | Today's update count & mood for your reports (supervisor / HR)               |
+| `/criticaltasks`                  | Open critical tasks (supervisor: own reports; HR: company)                   |
+| `/teammood`, `/pendingleaves`     | 7-day mood / pending leave requests (HR)                                      |
+| any other text                    | Logged as today's daily update (AI-parsed)                                    |
 
 All replies are auto-translated to the user's preferred language.
 
@@ -282,7 +287,7 @@ All replies are auto-translated to the user's preferred language.
 
 ## Make.com automations
 
-Two scenarios, both **scheduled in Make** (not in the backend), both authenticated via `MAKE_WEBHOOK_SECRET`:
+Two scenarios, both **scheduled in Make** (not in the backend), both authenticated via `MAKE_WEBHOOK_SECRET` — send it in an `X-Make-Secret` header (the old `?secret=` query parameter still works but leaks into access logs). The endpoints are disabled while `MAKE_WEBHOOK_SECRET` is empty:
 
 1. **Daily Digest** — Mon–Fri 18:00 IST → calls `/api/cron/generate-digest` for each company → backend produces a per-team summary → Make routes it to email / Slack / wherever
 2. **Friday Weekly PDF** — Friday 18:05 IST → calls `/api/cron/generate-weekly-pdf` → backend builds a ReportLab PDF with the week's stats → returns a public URL → Make emails it to HR
@@ -351,7 +356,7 @@ Detailed guide: [`PLAYSTORE_UPLOAD.md`](./PLAYSTORE_UPLOAD.md) (the Play Store-s
 cd /app/backend
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-cp ../KEYS_AND_ENV.md .env   # then edit to keep only the .env block
+cp .env.example .env         # then fill in (JWT_SECRET: openssl rand -hex 32)
 uvicorn server:app --reload --host 0.0.0.0 --port 8001
 ```
 
@@ -359,24 +364,32 @@ uvicorn server:app --reload --host 0.0.0.0 --port 8001
 ```bash
 cd /app/frontend
 yarn install
-# Edit .env → REACT_APP_BACKEND_URL=http://localhost:8001
+cp .env.example .env   # REACT_APP_BACKEND_URL=http://localhost:8001
 yarn start
 ```
 
 On Emergent the supervisor restarts both automatically on file change. On your own machine, hot-reload is enabled for both.
 
+### Tests
+```bash
+cd backend && pip install -r requirements.txt
+pytest tests                 # in-process, in-memory MongoDB — no server needed
+WORKLOG_E2E_URL=https://staging.example.com pytest tests/test_worklog_api.py   # optional live checks
+```
+
 ---
 
 ## Environment & keys
 
-**All secrets in one file**: [`KEYS_AND_ENV.md`](./KEYS_AND_ENV.md)
-**Reference + key rotation guide**: [`ENV_REFERENCE.md`](./ENV_REFERENCE.md)
+**Templates**: [`backend/.env.example`](./backend/.env.example), [`frontend/.env.example`](./frontend/.env.example) — real values live only in the deployed `.env` files and your password manager, **never in git**.
+**Reference + key rotation guide**: [`ENV_REFERENCE.md`](./ENV_REFERENCE.md), [`KEYS_AND_ENV.md`](./KEYS_AND_ENV.md)
+**Security notes & incident checklist**: [`SECURITY.md`](./SECURITY.md)
 
 Quick env recap:
 
 | File                         | Required keys                                                                                                                  |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `/app/backend/.env`          | `MONGO_URL`, `DB_NAME`, `JWT_SECRET`, `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `MAKE_WEBHOOK_SECRET`, `PUBLIC_BASE_URL`, …      |
+| `/app/backend/.env`          | `MONGO_URL`, `DB_NAME`, `JWT_SECRET` (≥32 chars), `CORS_ORIGINS`, `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `MAKE_WEBHOOK_SECRET`, `PUBLIC_BASE_URL`, … |
 | `/app/frontend/.env`         | `REACT_APP_BACKEND_URL`                                                                                                        |
 | `/app/android/twa-manifest.json` | `host`, `fullScopeUrl`, `iconUrl` — for the APK build                                                                       |
 

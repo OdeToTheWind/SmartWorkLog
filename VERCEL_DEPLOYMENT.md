@@ -327,7 +327,7 @@ mongorestore --uri="mongodb+srv://worklog:<password>@cluster0.xxxxx.mongodb.net"
 
 ```bash
 # Telegram webhook (replace TOKEN + URL)
-curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://api.worklog.yourcompany.com/api/telegram/webhook"
+curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://api.worklog.yourcompany.com/api/telegram/webhook&secret_token=$TELEGRAM_WEBHOOK_SECRET"
 
 # Make.com — open each scenario in your Make dashboard,
 # replace any task-intelligence-13.emergent.host URLs with api.worklog.yourcompany.com
@@ -360,7 +360,7 @@ Run through this list after every deploy:
 - [ ] Frontend loads with `200` status — no `text/html` MIME errors in console
 - [ ] Service worker registers (DevTools → Application → Service Workers → status: activated)
 - [ ] `manifest.json` reachable and valid (DevTools → Application → Manifest)
-- [ ] Login with seeded `admin@acme.com` / `pass1234` works
+- [ ] Login with seeded `admin@acme.com` / `<password>` works
 - [ ] Submit a daily update → AI summary appears within ~5s
 - [ ] DM Telegram bot `/today` → receives translated reply
 - [ ] Upload an attachment → returns a working URL (B2 bucket)

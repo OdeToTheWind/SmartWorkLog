@@ -93,7 +93,7 @@ export default function PriorityModal({ open, onOpenChange, task, otherTasks = [
           {requiresSacrifice && (
             <div className="border border-slate-200 dark:border-zinc-800 rounded-md p-3 max-h-48 overflow-y-auto space-y-2">
               <div className="label-eyebrow">Select tasks to deprioritise</div>
-              {otherTasks.filter((t) => t.id !== task.id && t.status !== "done").map((t) => (
+              {otherTasks.filter((t) => t.id !== task.id && t.status !== "done" && t.assigned_to_user_id === task.assigned_to_user_id).map((t) => (
                 <label key={t.id} className="flex items-center gap-2 text-sm">
                   <Checkbox
                     data-testid={`sacrifice-${t.id}`}

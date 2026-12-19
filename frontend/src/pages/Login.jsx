@@ -95,7 +95,7 @@ export default function Login() {
               </div>
               <div>
                 <Label htmlFor="rpassword">Password</Label>
-                <Input id="rpassword" data-testid="register-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
+                <Input id="rpassword" data-testid="register-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
               </div>
               <Button type="submit" disabled={loading} className="w-full" data-testid="register-submit">
                 {loading ? "Creating..." : "Create company & sign in"}

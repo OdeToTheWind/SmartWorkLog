@@ -29,7 +29,7 @@ export default function History() {
       } catch (e) {}
       try {
         const me = await api.get("/auth/me");
-        setTelegramId(me.data.telegram_id || "");
+        setTelegramId(me.data.telegram_username || me.data.telegram_chat_id || me.data.telegram_id || "");
       } catch {}
     })();
   }, []);
@@ -57,7 +57,7 @@ export default function History() {
     try {
       await api.post("/telegram/link", { telegram_id: telegramId.trim() });
       toast.success("Telegram linked (will be active once bot token is set)");
-    } catch (e) { toast.error("Failed"); }
+    } catch (e) { toast.error(e?.response?.data?.detail || "Failed to link Telegram"); }
   };
 
   return (

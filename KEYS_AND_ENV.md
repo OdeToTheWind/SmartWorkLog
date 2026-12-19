@@ -1,6 +1,6 @@
 # Smart WorkLog AI — Complete Credentials & Keys File
 
-> 🔒 **PRIVATE — DO NOT COMMIT TO PUBLIC REPOSITORIES.** This file contains every secret needed to run the app, with real current values. Keep a copy in 1Password / Bitwarden / your team's secret manager. If you ever share this externally (e.g. with a contractor), rotate all the keys afterwards.
+> 🔒 **This file is a TEMPLATE — it must never contain real values.** Real secrets live only in the deployed `.env` files and your password manager (1Password / Bitwarden / …). Earlier versions of this file held live keys in a public repo: every one of those values has to be treated as compromised and rotated (see `SECURITY.md`).
 
 Last updated: **February 2026** — covers website + Android APK distribution.
 
@@ -17,25 +17,25 @@ DB_NAME="test_database"
 CORS_ORIGINS="*"
 
 # ─── AUTH (rotate every 6 months — invalidates all sessions) ────────────
-JWT_SECRET="smart-worklog-ai-secret-change-in-prod-9f8a7b6c5d4e3f2a1"
+JWT_SECRET=<generate with: openssl rand -hex 32>
 
 # ─── EMERGENT OBJECT STORAGE (for attachments) ──────────────────────────
 # This is the Universal/Emergent LLM key — covers file uploads + S3 storage.
 # Auto-provisioned by Emergent. If you migrate off Emergent, swap to plain
 # AWS S3 + boto3 (see MIGRATION.md Phase 6 → Object storage).
-EMERGENT_LLM_KEY=sk-emergent-3844d9677E35a30533
+EMERGENT_LLM_KEY=<your Emergent universal key>
 
 # ─── AI: Google Gemini 2.5 Flash (direct API, NOT Emergent LLM key) ─────
 # Obtained from https://aistudio.google.com/app/apikey
-GEMINI_API_KEY=AIzaSyBmM1ree1mHi7ZMgrff56swtOOk-ZpMBHo
+GEMINI_API_KEY=<your Google AI Studio key>
 
 # ─── TELEGRAM BOT ───────────────────────────────────────────────────────
 # Token from @BotFather → /newbot → save the HTTP API token
-TELEGRAM_BOT_TOKEN=8725056503:AAH_sI9P6ZnwI2Zp4YGKdPo5346_M6XkgT8
+TELEGRAM_BOT_TOKEN=<token from @BotFather>
 
 # ─── MAKE.COM AUTOMATIONS ───────────────────────────────────────────────
 # Shared secret between backend cron endpoints and Make.com scenarios
-MAKE_WEBHOOK_SECRET=worklog-make-secret-9f8a7b
+MAKE_WEBHOOK_SECRET=<generate with: openssl rand -hex 24>
 MAKE_DIGEST_WEBHOOK_URL=https://hook.eu1.make.com/4jqth45hoihq26lbo35v9ubcj5g55ygb
 MAKE_WEEKLY_PDF_WEBHOOK_URL=https://hook.eu1.make.com/9ckspuennpf6nab19att2fv14rvdw174
 
@@ -75,8 +75,8 @@ ENABLE_HEALTH_CHECK=false
 
 | Role        | Email                       | Password    | Purpose                              |
 | ----------- | --------------------------- | ----------- | ------------------------------------ |
-| Super Admin | `admin@acme.com`            | `pass1234`  | Default seeded admin                 |
-| HR Manager  | `bhargavi.badal@gmail.com`  | `hakuna2026`| Demo HR account (auto-seeded)        |
+| Super Admin | `admin@acme.com`            | `<password>`  | Default seeded admin                 |
+| HR Manager  | `hr@example.com`  | `<password>`| Demo HR account (auto-seeded)        |
 
 > **Change these immediately** on first login via the sidebar **lock-icon → Change password**.
 

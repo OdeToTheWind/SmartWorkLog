@@ -1,8 +1,10 @@
-/* Smart WorkLog AI - Service Worker (offline-capable PWA)
-   v3 - 2026-02: fixed stale-bundle issue after redeploy by using network-first
-   for HTML navigations and skipping hashed static assets (they're already
-   immutable / cache-busted by Webpack at the URL level). */
-const CACHE = "worklog-cache-v3";
+/* Smart WorkLog AI - Service Worker (installable PWA, offline app shell)
+   v4 - 2026-12: API responses are NEVER cached any more. Earlier versions cached every
+   authenticated /api/* response in a shared cache, so the next person on the same device
+   could read the previous user's tasks/people offline. Bumping the cache name deletes
+   those old caches on activate.
+   v3 - network-first for HTML navigations; hashed /static/* bundles bypass the SW. */
+const CACHE = "worklog-cache-v4";
 const CORE = ["/manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -24,24 +26,14 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
+  // Only handle same-origin requests; the API may live on another origin.
+  if (url.origin !== self.location.origin) return;
+
   // Never cache hashed static bundles — webpack already cache-busts them by URL.
-  // Letting them go straight to network prevents the "old bundle hash not found"
-  // → SPA fallback → MIME type=text/html bug after a redeploy.
   if (url.pathname.startsWith("/static/")) return;
 
-  // Network-first for /api/* (keep data fresh; fall back to cache when offline)
-  if (url.pathname.startsWith("/api/")) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-          return res;
-        })
-        .catch(() => caches.match(req))
-    );
-    return;
-  }
+  // Never cache API data (private, per-user, may carry ?auth= tokens).
+  if (url.pathname.startsWith("/api/")) return;
 
   // Network-first for HTML / navigation requests — guarantees the latest
   // index.html (with the latest bundle hashes) on every visit when online.
@@ -52,11 +44,13 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put("/", copy)).catch(() => {});
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put("/", copy)).catch(() => {});
+          }
           return res;
         })
-        .catch(() => caches.match("/") || caches.match("/index.html"))
+        .catch(async () => (await caches.match("/")) || (await caches.match("/index.html")) || Response.error())
     );
     return;
   }
@@ -66,13 +60,13 @@ self.addEventListener("fetch", (event) => {
     caches.match(req).then(
       (cached) =>
         cached ||
-        fetch(req)
-          .then((res) => {
+        fetch(req).then((res) => {
+          if (res.ok) {
             const copy = res.clone();
             caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-            return res;
-          })
-          .catch(() => caches.match("/index.html"))
+          }
+          return res;
+        })
     )
   );
 });

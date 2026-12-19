@@ -121,7 +121,7 @@ If the URL still points at preview, restart the backend pod from the Emergent da
 ```bash
 curl -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
   -H "Content-Type: application/json" \
-  -d '{"url":"https://task-intelligence-13.emergent.host/api/telegram/webhook"}'
+  -d '{"url":"https://task-intelligence-13.emergent.host/api/telegram/webhook","secret_token":"'"$TELEGRAM_WEBHOOK_SECRET"'"}'
 ```
 
 ### C. Repoint Make.com scenarios
@@ -168,14 +168,14 @@ curl https://task-intelligence-13.emergent.host/api/
 
 ### 2. Login flow
 1. Open `https://task-intelligence-13.emergent.host/login`
-2. Sign in as Bhargavi (`bhargavi.badal@gmail.com` / `hakuna2026`)
+2. Sign in as an HR user (`hr@example.com` / `<password>`)
 3. Dashboard must render with stat cards + SLA widget + AI digest paragraph
 
 ### 3. AI parsing (proves Gemini key works in production)
 ```bash
 TOKEN=$(curl -s -X POST https://task-intelligence-13.emergent.host/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"bhargavi.badal@gmail.com","password":"hakuna2026"}' \
+  -d '{"email":"hr@example.com","password":"<password>"}' \
   | python3 -c "import json,sys;print(json.load(sys.stdin)['token'])")
 
 curl -s -X POST https://task-intelligence-13.emergent.host/api/daily-updates \
@@ -428,7 +428,7 @@ curl https://task-intelligence-13.emergent.host/api/
 # Manually trigger digest
 TOKEN=$(curl -s -X POST https://task-intelligence-13.emergent.host/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"bhargavi.badal@gmail.com","password":"hakuna2026"}' | jq -r .token)
+  -d '{"email":"hr@example.com","password":"<password>"}' | jq -r .token)
 curl -X POST https://task-intelligence-13.emergent.host/api/admin/run-digest-now \
   -H "Authorization: Bearer $TOKEN"
 
@@ -438,7 +438,7 @@ curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getWebhookInfo"
 # Re-register Telegram webhook
 curl -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
   -H "Content-Type: application/json" \
-  -d '{"url":"https://task-intelligence-13.emergent.host/api/telegram/webhook"}'
+  -d '{"url":"https://task-intelligence-13.emergent.host/api/telegram/webhook","secret_token":"'"$TELEGRAM_WEBHOOK_SECRET"'"}'
 ```
 
 ---
