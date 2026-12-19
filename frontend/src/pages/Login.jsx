@@ -15,6 +15,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [adminName, setAdminName] = useState("");
+  const [plan, setPlan] = useState("team");
   const [loading, setLoading] = useState(false);
 
   const doLogin = async (e) => {
@@ -33,7 +34,7 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     try {
-      await registerCompany({ company_name: companyName, admin_name: adminName, admin_email: email, admin_password: password });
+      await registerCompany({ company_name: companyName, admin_name: adminName, admin_email: email, admin_password: password, plan });
       toast.success("Company created! You're signed in as Super Admin.");
       nav("/");
     } catch (e) {
@@ -82,8 +83,19 @@ export default function Login() {
           <TabsContent value="register">
             <form onSubmit={doRegister} className="space-y-4">
               <div>
-                <Label htmlFor="company">Company name</Label>
+                <Label htmlFor="company">{plan === "solo" ? "Workspace / business name" : "Company name"}</Label>
                 <Input id="company" data-testid="register-company-name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} required />
+              </div>
+              <div>
+                <Label>Plan</Label>
+                <div className="grid grid-cols-2 gap-2 mt-1" data-testid="register-plan">
+                  {[["solo", "Solo", "Just me"], ["team", "Team", "Up to 25"], ["business", "Business", "Up to 250"], ["enterprise", "Enterprise", "Unlimited"]].map(([k, label, sub]) => (
+                    <button type="button" key={k} onClick={() => setPlan(k)} data-testid={`register-plan-${k}`}
+                      className={`text-left rounded-md border px-3 py-2 text-sm ${plan === k ? "border-violet-500 ring-2 ring-violet-200 dark:ring-violet-900" : "border-slate-200 dark:border-zinc-700"}`}>
+                      <div className="font-medium">{label}</div><div className="text-xs text-slate-500 dark:text-zinc-400">{sub}</div>
+                    </button>
+                  ))}
+                </div>
               </div>
               <div>
                 <Label htmlFor="adminName">Your name</Label>

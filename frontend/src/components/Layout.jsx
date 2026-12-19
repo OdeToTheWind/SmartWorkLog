@@ -1,12 +1,15 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth, ROLE_COLOR, ROLE_LABEL } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 import {
   HouseIcon as House, ListChecksIcon as ListChecks, UsersIcon as Users, BellIcon as Bell, CalendarIcon as Calendar, ChartLineUpIcon as ChartLineUp,
   ClipboardTextIcon as ClipboardText, SignOutIcon as SignOut, ListIcon as List, XIcon as X, TrophyIcon as Trophy, ShieldCheckIcon as ShieldCheck, KanbanIcon as Kanban,
-  LockKeyIcon as LockKey, EnvelopeSimpleIcon as Envelope, SunIcon as Sun, MoonIcon as Moon, DesktopIcon as Desktop
+  LockKeyIcon as LockKey, EnvelopeSimpleIcon as Envelope, SunIcon as Sun, MoonIcon as Moon, DesktopIcon as Desktop,
+  RobotIcon as Robot, TimerIcon as Timer, BrainIcon as Brain, BuildingsIcon as Buildings
 } from "@phosphor-icons/react";
+import { useWorkspace } from "../lib/workspace";
+import TimerWidget from "./TimerWidget";
 import ChangePasswordDialog from "./ChangePasswordDialog";
 import ChangeEmailDialog from "./ChangeEmailDialog";
 import ApkDownloadBanner from "./ApkDownloadBanner";
@@ -63,6 +66,24 @@ const NAV_BY_ROLE = {
   ],
 };
 
+// AI + work-logging pages, added for every role (gated by the workspace plan)
+const AI_NAV = [
+  { to: "/jarvis", label: "Jarvis", icon: Robot, feature: "jarvis" },
+  { to: "/worklog", label: "Work Log", icon: Timer, feature: "worklog" },
+  { to: "/autopilot", label: "Autopilot", icon: Brain, feature: "autopilot", badge: true },
+];
+// Solo workspaces have no team management
+const SOLO_HIDDEN = new Set(["/people", "/leave", "/leaderboard"]);
+
+function navFor(role, plan, has) {
+  const base = (NAV_BY_ROLE[role] || []).filter((it) => plan !== "solo" || !SOLO_HIDDEN.has(it.to));
+  const ai = AI_NAV.filter((it) => has(it.feature));
+  const out = [base[0], ...ai, ...base.slice(1)].filter(Boolean);
+  if (["super_admin", "hr"].includes(role)) out.push({ to: "/workspace", label: "Workspace", icon: Buildings });
+  if (plan === "solo" && !out.some((it) => it.to === "/notifications")) out.push({ to: "/notifications", label: "Notifications", icon: Bell });
+  return out;
+}
+
 export default function Layout({ children }) {
   const { user, logout } = useAuth();
   const { pref, cycle } = useTheme();
@@ -70,8 +91,18 @@ export default function Layout({ children }) {
   const [mobOpen, setMobOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [emOpen, setEmOpen] = useState(false);
+  const { plan, has, pending, ws } = useWorkspace();
+  const navigate = useNavigate();
+  useEffect(() => {
+    // Ctrl/⌘ + J opens Jarvis from anywhere
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") { e.preventDefault(); navigate("/jarvis"); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navigate]);
   if (!user) return null;
-  const items = NAV_BY_ROLE[user.role] || [];
+  const items = ws ? navFor(user.role, plan, has) : (NAV_BY_ROLE[user.role] || []);
   const roleColor = ROLE_COLOR[user.role] || "#0F172A";
   const ThemeIcon = pref === "dark" ? Moon : pref === "light" ? Sun : Desktop;
   const themeLabel = pref === "system" ? "Theme: System" : pref === "light" ? "Theme: Light" : "Theme: Dark";
@@ -100,12 +131,16 @@ export default function Layout({ children }) {
               onClick={() => setMobOpen(false)}
             >
               <Icon size={18} weight={Active ? "fill" : "regular"} />
-              <span>{it.label}</span>
+              <span className="flex-1">{it.label}</span>
+              {it.badge && pending > 0 && (
+                <span className="text-[10px] font-semibold min-w-[18px] h-[18px] px-1 rounded-full bg-violet-600 text-white flex items-center justify-center" data-testid="pending-badge">{pending}</span>
+              )}
             </Link>
           );
         })}
       </nav>
       <div className="border-t border-slate-200 dark:border-zinc-800 p-3">
+        {has("worklog") && <TimerWidget />}
         <div className="flex items-center gap-2 px-2 py-2">
           <div className="w-9 h-9 rounded-md flex items-center justify-center text-white font-semibold text-sm flex-shrink-0" style={{ background: roleColor }}>
             {user.name?.[0]?.toUpperCase()}

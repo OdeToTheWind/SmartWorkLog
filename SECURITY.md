@@ -48,6 +48,13 @@ force-push and ask collaborators to re-clone. This is cosmetic once the keys are
 
 **Frontend**
 - The service worker no longer caches `/api/*` responses (previously any later user of the device could read them offline); logout clears all caches.
+- Removed third-party tracking from `public/index.html`: a PostHog snippet (Emergent's project key, with session recording that could capture what users type) and Emergent's injected `emergent-main.js` script and badge.
+
+**AI features (Jarvis / autopilot)**
+- The AI never changes data by itself: writes are stored as proposed actions and run only after a person approves, with the approver's own permissions (so a prompt-injected request cannot exceed what the approver could do by hand). Approval is an atomic claim; actions expire after 7 days.
+- Log-time and leave proposals can only be approved by the person they belong to.
+- Jarvis tools are scoped to what the caller may already see; employees see only their own non-sensitive autopilot insights (burnout risk is visible to managers only).
+- Per-workspace daily AI quotas; CSV exports are protected against spreadsheet formula injection.
 
 ## Reporting a vulnerability
 Please open a private security advisory on GitHub rather than a public issue.

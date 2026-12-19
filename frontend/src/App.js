@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { I18nProvider } from "./lib/i18n";
 import { ThemeProvider } from "./lib/theme";
+import { WorkspaceProvider } from "./lib/workspace";
 import Layout from "./components/Layout";
 import CriticalBanner from "./components/CriticalBanner";
 import InstallPwaBanner from "./components/InstallPwaBanner";
@@ -16,6 +17,10 @@ import AuditLog from "./pages/AuditLog";
 import Leaderboard from "./pages/Leaderboard";
 import DailyUpdate from "./pages/DailyUpdate";
 import History from "./pages/History";
+import Jarvis from "./pages/Jarvis";
+import WorkLog from "./pages/WorkLog";
+import Autopilot from "./pages/Autopilot";
+import Workspace from "./pages/Workspace";
 import { Toaster } from "./components/ui/sonner";
 import "@/App.css";
 
@@ -36,6 +41,7 @@ function App() {
     <ThemeProvider>
       <I18nProvider>
         <AuthProvider>
+          <WorkspaceProvider>
           <BrowserRouter>
             <Toaster position="top-right" richColors />
             <Routes>
@@ -49,9 +55,14 @@ function App() {
               <Route path="/leaderboard" element={<Protected><Leaderboard /></Protected>} />
               <Route path="/daily-update" element={<Protected><DailyUpdate /></Protected>} />
               <Route path="/history" element={<Protected><History /></Protected>} />
+              <Route path="/jarvis" element={<Protected><Jarvis /></Protected>} />
+              <Route path="/worklog" element={<Protected><WorkLog /></Protected>} />
+              <Route path="/autopilot" element={<Protected><Autopilot /></Protected>} />
+              <Route path="/workspace" element={<Protected><Workspace /></Protected>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </BrowserRouter>
+          </WorkspaceProvider>
         </AuthProvider>
       </I18nProvider>
     </ThemeProvider>

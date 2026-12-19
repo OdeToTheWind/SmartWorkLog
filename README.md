@@ -11,6 +11,8 @@
 1. [What it is](#what-it-is)
 2. [Two ways to use it](#two-ways-to-use-it)
 3. [Feature list](#feature-list)
+   - [Plans: solo → enterprise](#plans-solo--enterprise)
+   - [Jarvis, Work log & Autopilot](#jarvis-work-log--autopilot)
 4. [Architecture](#architecture)
 5. [Tech stack](#tech-stack)
 6. [Six roles & RBAC](#six-roles--rbac)
@@ -104,6 +106,27 @@ Full APK build + distribution guide: [`PLAYSTORE_UPLOAD.md`](./PLAYSTORE_UPLOAD.
 - **PWA** — installable on Android, offline-capable, dark-mode aware status bar
 - **Audit log** — every state change recorded with `who/what/when/why`
 - **Weekly leaderboard** — streaks, points, badges
+
+### Plans: solo → enterprise
+
+Every workspace has a plan (picked at sign-up, changed later by the Super Admin on the **Workspace** page). There is no billing integration yet — the plan is a field on the company, so wire your payment provider to `PATCH /api/workspace/plan`.
+
+| Plan | Seats | AI requests / day | Adds |
+| --- | --- | --- | --- |
+| **Solo** | 1 | 150 | Jarvis, work log & timesheets, autopilot — a single-person workspace with no people / leave / leaderboard screens |
+| **Team** (default) | 25 | 1,000 | Teams, bulk CSV import, team timesheets |
+| **Business** | 250 | 5,000 | Audit-log CSV export |
+| **Enterprise** | unlimited | unlimited | Data-retention policy (auto-purge time entries, AI logs and resolved insights after N ≥ 30 days) |
+
+Seat limits are enforced when creating, importing or reactivating users (HTTP 402); a plan cannot be downgraded below the current head-count. Workspace settings (HR / Super Admin): auto-timer on/off, autopilot on/off, workday length, weekly overload threshold, retention.
+
+### Jarvis, Work log & Autopilot
+
+All AI features follow one rule: **AI suggests, a human confirms.** Anything that changes data is stored as a *proposed action* (`ai_actions`); it runs only when someone with permission clicks **Approve** (web) or sends `/approve <id>` (Telegram), and it then runs with *that person's* permissions. Approval is atomic, so an action can never run twice; unapproved actions expire after 7 days. Every decision is written to the audit log.
+
+- **Jarvis** (`/jarvis`, ⌘/Ctrl-J anywhere) — a chat assistant with voice input and spoken replies. It answers from live data (my tasks, task search, team overview, blockers, timesheets, risks) and can *propose* tasks, status changes, priority changes, time entries, leave requests and nudges. Uses Gemini function calling when `GEMINI_API_KEY` is set; otherwise a rule-based mode understands the common commands ("what's on my plate", "create task … high due 2030-01-15", "log 2h on …", "who is blocked").
+- **Work log** (`/worklog`) — one-click timer (shown in the sidebar), manual entries, weekly timesheet per person, CSV export (and team CSV for managers). **Auto-timer**: moving your own task to *In progress* starts its timer; moving it on stops it. Entries are capped at 12 h and a forgotten timer is capped at the workday length. **Draft from my activity** writes today's update from tracked time and task changes — you review it, then submit it as the daily update.
+- **Autopilot** (`/autopilot`) — scans each workspace hourly (and on demand) for SLA breaches on critical tasks, overdue and stale tasks, long-blocked work, overloaded people, missed daily updates (approved leave excluded) and burnout risk. Each risk becomes an insight, often with a suggested fix (e.g. reassign to the least-loaded teammate, nudge the assignee) sent to HR / Super Admin / the person's supervisor for approval. Insights resolve themselves when the problem goes away. Employees only see their own non-sensitive insights. A daily briefing summarises it all.
 
 ---
 
@@ -222,6 +245,29 @@ A condensed view. Every endpoint is under `/api/` and (except auth) requires `Au
 | POST   | `/cron/generate-weekly-pdf`       | Called by Make.com on schedule                                              |
 | POST   | `/telegram/webhook`               | Inbound Telegram bot updates                                                |
 
+### Workspace, work log, Jarvis & autopilot
+| Method | Path                              | Description                                                                 |
+| ------ | --------------------------------- | --------------------------------------------------------------------------- |
+| GET    | `/workspace`                      | Plan, settings, usage, plan catalogue                                       |
+| PATCH  | `/workspace/plan`                 | Change plan (super_admin)                                                   |
+| PATCH  | `/workspace/settings`             | Auto-timer, autopilot, workday, overload threshold, retention (hr/super_admin) |
+| GET    | `/workspace/audit-export.csv`     | Audit log as CSV (Business+)                                                |
+| POST   | `/time/start`, `/time/stop`       | Start / stop your timer (optionally on a task)                              |
+| GET    | `/time/running`                   | Your running timer                                                          |
+| GET/POST | `/time/entries`                 | List (scoped by role) / add a manual entry                                  |
+| DELETE | `/time/entries/{id}`              | Delete your entry (managers: their reports')                                |
+| GET    | `/time/timesheet`, `/time/export.csv` | Weekly timesheet / CSV export                                           |
+| GET    | `/worklog/activity`               | Today's tracked time + task changes                                         |
+| POST   | `/worklog/draft`                  | AI draft of today's update (not saved)                                      |
+| POST   | `/jarvis/chat`                    | Ask Jarvis; returns an answer + proposed actions                            |
+| GET    | `/jarvis/suggestions`             | Context-aware prompt suggestions                                            |
+| GET    | `/ai/actions`                     | Proposed actions you created or can approve                                 |
+| POST   | `/ai/actions/{id}/approve` · `/reject` | Decide a proposed action                                               |
+| GET    | `/autopilot/insights`, `/autopilot/briefing` | Risks (scoped) / daily briefing                                  |
+| POST   | `/autopilot/run`                  | Scan now (managers; 60 s cooldown)                                          |
+| POST   | `/autopilot/insights/{id}/dismiss` | Dismiss a risk                                                             |
+| POST   | `/cron/autopilot`                 | Scheduled scan for every workspace (uses `MAKE_WEBHOOK_SECRET`)             |
+
 ### APK distribution (temporary, internal testing)
 | Method | Path                              | Description                                                                 |
 | ------ | --------------------------------- | --------------------------------------------------------------------------- |
@@ -279,6 +325,10 @@ Commands:
 | `/teamstatus`                     | Today's update count & mood for your reports (supervisor / HR)               |
 | `/criticaltasks`                  | Open critical tasks (supervisor: own reports; HR: company)                   |
 | `/teammood`, `/pendingleaves`     | 7-day mood / pending leave requests (HR)                                      |
+| `/jarvis <question>` or `/ask …`  | Ask Jarvis; proposed actions come back with an 8-character id               |
+| `/pending`                        | Proposed actions waiting for you                                              |
+| `/approve <id>`, `/reject <id>`   | Decide a proposed action                                                      |
+| `/log 2h fixed login` (or `45m`)  | Add a time entry for today                                                    |
 | any other text                    | Logged as today's daily update (AI-parsed)                                    |
 
 All replies are auto-translated to the user's preferred language.
@@ -291,8 +341,9 @@ Two scenarios, both **scheduled in Make** (not in the backend), both authenticat
 
 1. **Daily Digest** — Mon–Fri 18:00 IST → calls `/api/cron/generate-digest` for each company → backend produces a per-team summary → Make routes it to email / Slack / wherever
 2. **Friday Weekly PDF** — Friday 18:05 IST → calls `/api/cron/generate-weekly-pdf` → backend builds a ReportLab PDF with the week's stats → returns a public URL → Make emails it to HR
+3. **Autopilot** (optional) — hourly → calls `/api/cron/autopilot` → scans every workspace with autopilot enabled
 
-The backend also has an in-process **APScheduler** fallback that runs the same cron jobs locally if `SCHEDULER_ENABLED=true` — useful when Make.com isn't configured.
+The backend also has an in-process **APScheduler** fallback that runs the same cron jobs locally if `SCHEDULER_ENABLED=true` — useful when Make.com isn't configured. It also runs the autopilot hourly (minute 17) and the retention purge daily (02:41 UTC).
 
 ---
 

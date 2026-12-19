@@ -14,6 +14,11 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (r) => r,
   (err) => {
+    // FastAPI validation errors (422) arrive as a list — turn them into one readable sentence
+    const d = err?.response?.data;
+    if (d && Array.isArray(d.detail)) {
+      d.detail = d.detail.map((x) => `${(x.loc || []).slice(-1)[0] || "field"}: ${x.msg}`).join("; ");
+    }
     if (err?.response?.status === 401) {
       localStorage.removeItem("worklog_token");
       localStorage.removeItem("worklog_user");
