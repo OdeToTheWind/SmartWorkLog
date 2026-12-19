@@ -11,6 +11,7 @@ from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone, timedelta, date
 from pathlib import Path
 from contextlib import asynccontextmanager
+from plans import PLANS, DEFAULT_SETTINGS, plan_of, has_feature
 import os, re, uuid, logging, bcrypt, jwt, json, asyncio, io, requests, hmac, hashlib, time
 
 ROOT_DIR = Path(__file__).parent
@@ -99,6 +100,7 @@ class RegisterCompanyIn(BaseModel):
     admin_name: str
     admin_email: EmailStr
     admin_password: str
+    plan: str = "team"  # solo | team | business | enterprise
 
 class LoginIn(BaseModel):
     email: EmailStr
@@ -214,6 +216,33 @@ def require_roles(*roles: str):
     def dep(u: TokenUser = Depends(current_user)) -> TokenUser:
         if u.role not in roles:
             raise HTTPException(403, f"Role {u.role} not allowed; needs one of {roles}")
+        return u
+    return dep
+
+# ---------- EXTENSION HOOKS (filled by advanced.py) ----------
+# async fn(task_before: dict, updates: dict, actor: TokenUser) — called after a task is updated
+TASK_UPDATE_HOOKS: List[Any] = []
+# async fn(user_doc: dict, text: str) -> Optional[str] — first non-None reply wins
+TELEGRAM_COMMAND_HOOKS: List[Any] = []
+# (async job, APScheduler CronTrigger kwargs, job id) — added to the scheduler when SCHEDULER_ENABLED
+SCHEDULED_JOBS: List[Any] = []
+
+async def get_company(company_id: str) -> dict:
+    return await db.companies.find_one({"id": company_id}, {"_id": 0}) or {}
+
+async def enforce_seat_limit(company_id: str, adding: int = 1):
+    company = await get_company(company_id)
+    limit = PLANS[plan_of(company)]["max_users"]
+    if limit is None:
+        return
+    active = await db.users.count_documents({"company_id": company_id, "active": True})
+    if active + adding > limit:
+        raise HTTPException(402, f"Your {PLANS[plan_of(company)]['label']} plan allows {limit} user(s). Upgrade the plan to add more people.")
+
+def require_feature(feature: str):
+    async def dep(u: TokenUser = Depends(current_user)) -> TokenUser:
+        if not has_feature(await get_company(u.company_id), feature):
+            raise HTTPException(402, f"'{feature}' is not included in your plan. Upgrade in Workspace settings.")
         return u
     return dep
 
@@ -401,6 +430,8 @@ async def register_company(body: RegisterCompanyIn):
     if not body.company_name.strip() or not body.admin_name.strip():
         raise HTTPException(400, "Company name and admin name are required")
     body.admin_email = norm_email(body.admin_email)
+    if body.plan not in PLANS:
+        raise HTTPException(400, f"Unknown plan; use one of {list(PLANS)}")
     existing = await db.users.find_one(email_query(body.admin_email), {"_id": 0, "id": 1})
     if existing:
         raise HTTPException(400, "Email already exists")
@@ -409,6 +440,7 @@ async def register_company(body: RegisterCompanyIn):
     await db.companies.insert_one({
         "id": company_id, "name": body.company_name, "created_at": now_iso(),
         "working_days": ["mon","tue","wed","thu","fri"], "retention_months": 12,
+        "plan": body.plan, "settings": dict(DEFAULT_SETTINGS),
     })
     user = {
         "id": user_id, "company_id": company_id, "name": body.admin_name, "email": body.admin_email,
@@ -542,6 +574,8 @@ async def admin_update_user(user_id: str, body: AdminUserPatch, u: TokenUser = D
     if updates.get("supervisor_id") == user_id:
         raise HTTPException(400, "A user cannot supervise themselves")
     await validate_org_refs(u.company_id, updates.get("team_id"), updates.get("supervisor_id"))
+    if updates.get("active") is True and not target.get("active", True):
+        await enforce_seat_limit(u.company_id)
     if updates:
         await db.users.update_one({"id": user_id}, {"$set": updates})
         await audit(u.company_id, "user_updated", u.user_id, user_id, None,
@@ -594,6 +628,7 @@ async def create_user(body: CreateUserIn, u: TokenUser = Depends(current_user)):
     if existing:
         raise HTTPException(400, "Email already exists")
     await validate_org_refs(u.company_id, body.team_id, body.supervisor_id)
+    await enforce_seat_limit(u.company_id)
     if body.telegram_id and await db.users.find_one({"$or": [{"telegram_id": body.telegram_id}, {"telegram_chat_id": body.telegram_id}]}, {"_id": 0, "id": 1}):
         raise HTTPException(400, "That Telegram id is already linked to another account")
     user_id = gen_id()
@@ -640,6 +675,11 @@ async def bulk_import_users(body: BulkUserImportIn, u: TokenUser = Depends(curre
         raise HTTPException(400, "No rows to import")
     if len(body.rows) > 500:
         raise HTTPException(400, "Maximum 500 rows per import")
+    company = await get_company(u.company_id)
+    if not has_feature(company, "bulk_import"):
+        raise HTTPException(402, "Bulk import is not included in your plan")
+    seat_limit = PLANS[plan_of(company)]["max_users"]
+    active_users = await db.users.count_documents({"company_id": u.company_id, "active": True})
 
     # Preload existing emails (case-insensitive) and teams scoped to this company
     existing_emails = {(d["email"] or "").lower() for d in await db.users.find({}, {"_id": 0, "email": 1}).to_list(50000)}
@@ -700,6 +740,9 @@ async def bulk_import_users(body: BulkUserImportIn, u: TokenUser = Depends(curre
                     errors.append({"row": line, "email": email, "error": f"supervisor '{sup_email}' not found or not a supervisor"})
                     continue
 
+            if seat_limit is not None and active_users >= seat_limit:
+                errors.append({"row": line, "email": email, "error": f"plan seat limit ({seat_limit}) reached"})
+                continue
             password = row.password or _gen_default_password(row.name)
             user_id = gen_id()
             doc = {
@@ -713,6 +756,7 @@ async def bulk_import_users(body: BulkUserImportIn, u: TokenUser = Depends(curre
             }
             await db.users.insert_one(doc)
             existing_emails.add(email)
+            active_users += 1
             users_by_email[email] = {"id": user_id, "email": email, "role": row.role}
             created.append({
                 "row": line, "id": user_id, "email": email, "name": row.name.strip(),
@@ -876,6 +920,11 @@ async def update_task(tid: str, body: TaskUpdateIn, u: TokenUser = Depends(curre
     # recurring: if newly marked done & recurring, create next instance (once)
     if updates.get("status") == "done" and t.get("status") != "done" and t.get("is_recurring"):
         await _create_recurring_next(t, u)
+    for hook in TASK_UPDATE_HOOKS:
+        try:
+            await hook(t, updates, u)
+        except Exception:
+            log.exception("task update hook failed")
     t2 = await db.tasks.find_one({"id": tid}, {"_id": 0})
     return t2
 
@@ -1481,6 +1530,11 @@ async def _tg_handle_command(user: dict, text: str) -> str:
     cid = user["company_id"]
     name = user["name"]
 
+    for hook in TELEGRAM_COMMAND_HOOKS:
+        hooked = await hook(user, text)
+        if hooked is not None:
+            return hooked
+
     if cmd in ("/start", "start", "hi", "hello"):
         return (f"Hi {name}! I'm your WorkLog assistant. Try:\n"
                 "• /tasks — list your open tasks\n"
@@ -2060,6 +2114,8 @@ async def _startup():
             sched = AsyncIOScheduler(timezone="UTC")
             sched.add_job(_run_digest_for_all_companies, CronTrigger(day_of_week="mon-fri", hour=DIGEST_HOUR_UTC, minute=0), id="daily_digest", replace_existing=True)
             sched.add_job(_run_weekly_pdf_for_all_companies, CronTrigger(day_of_week="fri", hour=DIGEST_HOUR_UTC, minute=5), id="weekly_pdf", replace_existing=True)
+            for job, trigger_kwargs, job_id in SCHEDULED_JOBS:
+                sched.add_job(job, CronTrigger(**trigger_kwargs), id=job_id, replace_existing=True)
             sched.start()
             log.info(f"Scheduler started: daily digest Mon-Fri {DIGEST_HOUR_UTC}:00 UTC, weekly PDF Fri {DIGEST_HOUR_UTC}:05 UTC")
         except Exception as e:
@@ -2105,6 +2161,9 @@ async def download_apk():
         raise HTTPException(404, "APK not available yet")
     return _FileResponse(APK_PATH, media_type="application/vnd.android.package-archive", filename="SmartWorkLog.apk")
 
+# Workspace plans, work-logging, Jarvis and the Ultron autopilot — registers its routes on `api`, so load it first.
+import importlib  # noqa: E402
+importlib.import_module("advanced")
 app.include_router(api)
 # Auth uses Bearer tokens (not cookies), so credentials are never needed cross-origin.
 _cors_origins = [o.strip() for o in os.environ.get('CORS_ORIGINS', '*').split(',') if o.strip()]
