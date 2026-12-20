@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main, magical_works]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt pyflakes "moto[s3]"
+      - name: Lint (pyflakes)
+        run: python -m pyflakes server.py advanced.py plans.py storage.py tests
+      - name: Tests (in-memory MongoDB, no network or secrets needed)
+        run: python -m pytest tests -q -p no:cacheprovider
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+      - run: corepack enable
+      - run: yarn install --frozen-lockfile
+      - name: Build
+        run: yarn build
+        env:
+          CI: "false"   # CRA would otherwise fail the build on lint warnings
+          REACT_APP_BACKEND_URL: https://example.invalid

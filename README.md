@@ -153,7 +153,7 @@ All AI features follow one rule: **AI suggests, a human confirms.** Anything tha
 
 - **Multi-tenancy**: every collection has a `company_id` field; all queries automatically filter by the JWT's company_id claim
 - **AI**: direct `google-genai` SDK call to Google's Gemini 2.5 Flash with the user's `GEMINI_API_KEY` (NOT the Emergent LLM key — explicit user requirement)
-- **Object storage**: attachments hit Emergent's S3-compatible API via `EMERGENT_LLM_KEY` (when running on Emergent). On a migrated deployment, swap to plain `boto3` + AWS S3 / Backblaze B2 (see `MIGRATION.md`)
+- **Object storage**: pluggable (`backend/storage.py`) — any S3-compatible bucket (`STORAGE_BACKEND=s3`: AWS S3, Cloudflare R2, Backblaze B2, MinIO), a local folder (`STORAGE_BACKEND=local`) or Emergent's managed storage (`EMERGENT_LLM_KEY`)
 
 ---
 
@@ -169,7 +169,7 @@ All AI features follow one rule: **AI suggests, a human confirms.** Anything tha
 | Auth         | PyJWT + bcrypt                                               |
 | Scheduling   | APScheduler (in-process)                                     |
 | Telegram     | `python-telegram-bot` via plain HTTPS webhook                |
-| File storage | Emergent S3-compatible (via `EMERGENT_LLM_KEY`)              |
+| File storage | S3-compatible bucket, local disk, or Emergent (`backend/storage.py`) |
 | PDF          | ReportLab                                                    |
 | Android      | Bubblewrap (TWA wrapper around the PWA)                      |
 | Hosting      | Emergent platform (managed supervisord + nginx)              |
@@ -448,7 +448,7 @@ Quick env recap:
 
 ## Migrating off Emergent
 
-Smart WorkLog has **no Emergent-specific runtime dependencies** — only the optional `EMERGENT_LLM_KEY` for attachment storage uses an Emergent API. Everything else is plain FastAPI + React + MongoDB and runs anywhere.
+Smart WorkLog has **no Emergent-specific runtime dependencies** — attachment storage can use Emergent's API (`EMERGENT_LLM_KEY`) but works just as well with any S3-compatible bucket or a local folder. Everything else is plain FastAPI + React + MongoDB and runs anywhere.
 
 Two migration paths:
 

@@ -37,8 +37,6 @@ SCHEDULER_ENABLED = os.environ.get('SCHEDULER_ENABLED', 'false').lower() == 'tru
 DIGEST_HOUR_UTC = int(os.environ.get('DIGEST_HOUR_UTC', '18'))
 PUBLIC_BASE_URL = os.environ.get('PUBLIC_BASE_URL', '')
 APP_NAME = "smart-worklog-ai"
-STORAGE_URL = "https://integrations.emergentagent.com/objstore/api/v1/storage"
-storage_key: Optional[str] = None
 
 client = AsyncIOMotorClient(MONGO_URL)
 db = client[DB_NAME]
@@ -1288,53 +1286,40 @@ async def leaderboard(u: TokenUser = Depends(current_user)):
             out.append({**usr, "completed": r["completed"]})
     return out
 
-# ---------- OBJECT STORAGE (Emergent managed) ----------
+# ---------- OBJECT STORAGE (S3-compatible, local disk or Emergent — see storage.py) ----------
+import storage  # noqa: E402
+
 def init_storage() -> Optional[str]:
-    global storage_key
-    if storage_key:
-        return storage_key
-    if not EMERGENT_LLM_KEY:
-        return None
-    try:
-        r = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_LLM_KEY}, timeout=15)
-        r.raise_for_status()
-        storage_key = r.json()["storage_key"]
-        log.info("Object storage initialised")
-        return storage_key
-    except Exception as e:
-        log.warning(f"Storage init failed: {e}")
-        return None
+    return storage.init()
+
+def _storage_missing(e: Exception) -> bool:
+    if isinstance(e, FileNotFoundError):
+        return True
+    code = getattr(getattr(e, "response", None), "status_code", None)
+    if code == 404:
+        return True
+    err = getattr(e, "response", None)
+    return isinstance(err, dict) and err.get("Error", {}).get("Code") in ("NoSuchKey", "404")
 
 def put_object(path: str, data: bytes, content_type: str) -> dict:
-    key = init_storage()
-    if not key:
-        raise HTTPException(503, "Storage not initialised")
-    r = requests.put(f"{STORAGE_URL}/objects/{path}",
-                     headers={"X-Storage-Key": key, "Content-Type": content_type},
-                     data=data, timeout=120)
-    r.raise_for_status()
-    return r.json()
+    try:
+        return storage.put(path, data, content_type)
+    except storage.StorageUnavailable:
+        raise HTTPException(503, "File storage is not configured")
 
 def get_object(path: str):
-    key = init_storage()
-    if not key:
-        raise HTTPException(503, "Storage not initialised")
-    r = requests.get(f"{STORAGE_URL}/objects/{path}",
-                     headers={"X-Storage-Key": key}, timeout=60)
-    r.raise_for_status()
-    return r.content, r.headers.get("Content-Type", "application/octet-stream")
+    try:
+        return storage.get(path)
+    except storage.StorageUnavailable:
+        raise HTTPException(503, "File storage is not configured")
+    except Exception as e:
+        if _storage_missing(e):
+            raise HTTPException(404, "File not found in storage")
+        raise
 
 def delete_object(path: str) -> bool:
     """Best-effort hard delete from object storage (used by the GDPR purge)."""
-    key = init_storage()
-    if not key or not path:
-        return False
-    try:
-        r = requests.delete(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=30)
-        return r.status_code < 400
-    except Exception as e:
-        log.warning(f"Storage delete failed for {path}: {e}")
-        return False
+    return storage.delete(path)
 
 MIME_BY_EXT = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
                "pdf": "application/pdf", "gif": "image/gif", "webp": "image/webp"}

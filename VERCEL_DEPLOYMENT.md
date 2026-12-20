@@ -88,7 +88,7 @@ If you want everything on Vercel:
    - **Estimated effort: 2–3 days of refactoring**
 2. **Remove APScheduler** — Vercel functions can't run cron in-process. Replace with **Vercel Cron Jobs** (separate `vercel.json` config) or **GitHub Actions** scheduled workflows.
 3. **Remove the Telegram polling/webhook keep-alive** — webhooks still work because Telegram POSTs to your serverless function, but you must ensure the function returns within Vercel's 10-second timeout.
-4. **Stateless object storage** — `EMERGENT_LLM_KEY` must be swapped to direct `boto3` against S3.
+4. **Stateless object storage** — set `STORAGE_BACKEND=s3` (see 5.1); the local-disk backend does not survive redeploys there.
 5. **MongoDB connection pooling** — every serverless invocation creates a new connection by default. You'll need `motor` with a global module-level client and explicit connection-reuse patterns to avoid hitting Atlas's connection limit.
 
 ### Why we don't recommend this for Smart WorkLog
@@ -119,79 +119,30 @@ These changes apply regardless of which deployment pattern you pick. After compl
 
 ### 5.1 — `EMERGENT_LLM_KEY` (used only for attachment uploads)
 
-**Current state**: Object storage uses the `emergentintegrations` library which talks to an Emergent-managed S3-compatible bucket.
-
-**Replacement**: Direct AWS S3 (or Backblaze B2 — S3-compatible) via `boto3`.
+Storage is pluggable (`backend/storage.py`) — no code change needed. Pick one in `backend/.env`:
 
 ```bash
-# 1. Install boto3
-cd backend && pip install boto3 && pip freeze > requirements.txt
+# Any S3-compatible bucket: AWS S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO
+STORAGE_BACKEND=s3
+S3_BUCKET=worklog-attachments
+S3_REGION=us-east-1                      # R2: auto
+S3_ENDPOINT_URL=                         # empty for AWS; e.g. https://<account>.r2.cloudflarestorage.com
+AWS_ACCESS_KEY_ID=...                    # IAM user with s3:PutObject, s3:GetObject, s3:DeleteObject on the bucket
+AWS_SECRET_ACCESS_KEY=...
 
-# 2. Sign up at https://aws.amazon.com (or https://www.backblaze.com/cloud-storage)
-#    Create a bucket: e.g. `worklog-attachments`
-#    Create an IAM user with these permissions on that bucket only:
-#      s3:PutObject, s3:GetObject, s3:DeleteObject
-#    Save the access key + secret.
-
-# 3. Add to backend/.env:
-echo 'AWS_ACCESS_KEY_ID=AKIA...' >> backend/.env
-echo 'AWS_SECRET_ACCESS_KEY=...' >> backend/.env
-echo 'AWS_S3_BUCKET=worklog-attachments' >> backend/.env
-echo 'AWS_S3_REGION=us-east-1' >> backend/.env
+# …or plain files on a persistent disk (not on Vercel/Railway's ephemeral filesystem — use S3 there)
+STORAGE_BACKEND=local
+STORAGE_DIR=/var/lib/worklog/uploads
 ```
 
-**Code change** in `backend/server.py` — find the attachment-upload section (search for `EMERGENT_LLM_KEY` or `emergentintegrations`) and replace with:
+Existing attachments stay in Emergent's bucket: copy them across first if you need them (object keys are unchanged, so a bucket-to-bucket copy is enough).
 
-```python
-import boto3
-from botocore.exceptions import ClientError
+### 5.2 — Emergent badge, PostHog and `emergentintegrations`
 
-_s3 = boto3.client(
-    "s3",
-    aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
-    aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
-    region_name=os.environ.get("AWS_S3_REGION", "us-east-1"),
-)
-_S3_BUCKET = os.environ["AWS_S3_BUCKET"]
-
-def upload_attachment(file_bytes: bytes, filename: str, content_type: str) -> str:
-    key = f"attachments/{uuid.uuid4()}/{filename}"
-    _s3.put_object(Bucket=_S3_BUCKET, Key=key, Body=file_bytes, ContentType=content_type)
-    # Pre-signed URL valid for 7 days
-    url = _s3.generate_presigned_url("get_object", Params={"Bucket": _S3_BUCKET, "Key": key}, ExpiresIn=7*24*3600)
-    return url
-```
-
-Then remove the `emergentintegrations` dependency:
+Already done on the `magical_works` branch: the PostHog snippet, Emergent's `emergent-main.js` and the "Made with Emergent" badge were removed from `frontend/public/index.html`, the `@emergentbase/visual-edits` dev dependency was dropped, and the unused `emergentintegrations` package (which only installs from Emergent's private index) was removed from `backend/requirements.txt`. To double-check:
 
 ```bash
-pip uninstall -y emergentintegrations
-sed -i '/emergentintegrations/d' /app/backend/requirements.txt
-```
-
-### 5.2 — Remove the Emergent "Made with Emergent" badge
-
-```bash
-# Search and remove every reference
-grep -rln "Made with Emergent\|emergent.sh\|emergentagent\|posthog" /app/frontend/src/ /app/frontend/public/
-# Edit each file to remove the badge component / script
-```
-
-The badge is typically injected by Emergent's platform into `<body>` at deploy time — it won't appear when you host elsewhere.
-
-### 5.3 — Remove the PostHog analytics script
-
-Emergent injects a PostHog tracker into the production bundle. After moving off Emergent it disappears automatically (it's not in your source code). To be 100% sure, add this to `index.html` and rebuild:
-
-```html
-<meta http-equiv="Content-Security-Policy"
-      content="script-src 'self' 'unsafe-inline' 'unsafe-eval'; object-src 'none';">
-```
-
-### 5.4 — Drop `emergentintegrations` from requirements
-
-```bash
-grep -v emergentintegrations /app/backend/requirements.txt > /tmp/req && mv /tmp/req /app/backend/requirements.txt
+grep -rln "emergent.sh\|emergentagent\|posthog" frontend/src frontend/public backend/requirements.txt   # → nothing
 ```
 
 ### 5.5 — Remove the `.emergent/` folder

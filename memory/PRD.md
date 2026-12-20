@@ -6,7 +6,7 @@ Build a full-stack workforce daily-update and task management system with AI int
 ## Tech (Phase 1)
 - Backend: FastAPI + Motor + MongoDB
 - Auth: JWT (HS256) with role, company_id, team_id, supervisor_id embedded
-- AI: Gemini 2.5 Flash via emergentintegrations (`EMERGENT_LLM_KEY`)
+- AI: Gemini 2.5 Flash via `google-genai` (`GEMINI_API_KEY`)
 - Frontend: React 19 + Tailwind + shadcn/ui + @phosphor-icons/react + Recharts + sonner
 - Multi-tenant: every query/route scoped by `company_id` from JWT
 
@@ -24,7 +24,7 @@ Build a full-stack workforce daily-update and task management system with AI int
 - **Jarvis**: chat assistant (Gemini function calling, rule-based fallback), voice in/out, ⌘/Ctrl-J, Telegram `/jarvis`. Read tools answer directly; write tools only create proposed actions.
 - **Proposed actions** (`ai_actions`): "AI suggests, human confirms" — atomic approve/reject, executed with the approver's permissions, 7-day expiry, audited. Telegram `/pending`, `/approve`, `/reject`, `/log`.
 - **Autopilot**: hourly scan per workspace (SLA breach, overdue, stale, long-blocked, overload, missed updates, burnout risk) → insights with suggested fixes routed to HR / super admin / supervisor; auto-resolve; daily briefing. UI: `/autopilot` with approval queue.
-- Removed PostHog / Emergent tracking scripts from `index.html`. Code lives in `backend/advanced.py`; tests in `backend/tests/test_advanced.py`.
+- Removed PostHog / Emergent tracking scripts from `index.html`; pluggable file storage (`backend/storage.py`: S3-compatible / local / Emergent); dropped the unused private `emergentintegrations` package; GitHub Actions CI. Code lives in `backend/advanced.py`; tests in `backend/tests/test_advanced.py`.
 
 ## Implemented (Feb 2026)
 - **Service worker fix for stale bundles (Feb 2026, P0 prod issue)**: Fixed MIME-type errors on production where users saw white screens with CSS/JS served as `text/html`. Root cause: `sw.js` v1 was cache-first for `/index.html` → after a redeploy with new bundle hashes, SW served stale HTML referencing files that no longer exist. Fixed in `sw.js` v3: network-first for HTML navigations, never cache `/static/*` (webpack already cache-busts), bumped cache name to evict v1 caches on next activate. Users stuck on v1 need a single hard-refresh; self-healing thereafter.

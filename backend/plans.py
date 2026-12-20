@@ -69,4 +69,4 @@ def settings_of(company: Optional[dict]) -> Dict[str, Any]:
 def public_plan(key: str) -> Dict[str, Any]:
     p = PLANS[key]
     return {"key": key, "label": p["label"], "tagline": p["tagline"], "max_users": p["max_users"],
-            "ai_daily": p["ai_daily"], "features": sorted(p["features"])}
+            "ai_daily": p["ai_daily"], "features": [f for f in FEATURES if f in p["features"]]}

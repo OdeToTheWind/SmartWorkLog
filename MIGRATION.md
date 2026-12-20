@@ -13,7 +13,7 @@ How to move the complete deployment off Emergent's hosting onto any VPS / cloud 
 | Backend (FastAPI)        | Auto-managed by `supervisord`        | Run with `systemd` + `gunicorn` or `uvicorn` + `nginx`      |
 | Frontend (React)         | Auto-built and served at root        | Build once with `yarn build` → serve `build/` via nginx     |
 | Database                 | MongoDB managed by Emergent          | MongoDB Atlas (free tier OK) **or** self-hosted on same VM  |
-| File storage             | `EMERGENT_LLM_KEY` S3-compatible API | Direct AWS S3 / Backblaze B2 / Wasabi + `boto3`             |
+| File storage             | `EMERGENT_LLM_KEY` S3-compatible API | `STORAGE_BACKEND=s3` (AWS S3 / R2 / B2 / MinIO) or `local`  |
 | AI (Gemini)              | Direct Google API (no change)        | **No change** — uses your `GEMINI_API_KEY` directly         |
 | Telegram bot             | Webhook to backend (no change)       | **No change** — backend auto-registers on startup           |
 | Make.com cron            | External, hits your URL (no change)  | **No change** — point Make at the new URL                   |
@@ -211,17 +211,23 @@ tail -f /var/log/worklog/backend.err.log
 - Save → enable scenario.
 
 ### Object storage (if you don't keep `EMERGENT_LLM_KEY`)
-The attachment uploader uses Emergent's S3-compatible API via `EMERGENT_LLM_KEY`. To move to your own S3:
-1. Create an AWS S3 bucket (or Backblaze B2 / Wasabi — they're S3-compatible too)
-2. Generate access keys for an IAM user with `s3:PutObject` + `s3:GetObject` on that bucket
-3. Add to `backend/.env`:
-   ```
-   AWS_ACCESS_KEY_ID=...
-   AWS_SECRET_ACCESS_KEY=...
-   AWS_S3_BUCKET=worklog-attachments
-   AWS_S3_REGION=us-east-1
-   ```
-4. Replace the Emergent storage section in `backend/server.py` with a `boto3.client("s3")` initialization — the SDK calls are identical.
+Storage is pluggable (`backend/storage.py`) — no code change needed. Pick one in `backend/.env`:
+
+```bash
+# Any S3-compatible bucket: AWS S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO
+STORAGE_BACKEND=s3
+S3_BUCKET=worklog-attachments
+S3_REGION=us-east-1                      # R2: auto
+S3_ENDPOINT_URL=                         # empty for AWS; e.g. https://<account>.r2.cloudflarestorage.com
+AWS_ACCESS_KEY_ID=...                    # IAM user with s3:PutObject, s3:GetObject, s3:DeleteObject on the bucket
+AWS_SECRET_ACCESS_KEY=...
+
+# …or plain files on a persistent disk (VPS / Docker volume)
+STORAGE_BACKEND=local
+STORAGE_DIR=/var/lib/worklog/uploads
+```
+
+Existing attachments stay in Emergent's bucket: copy them across first if you need them (object keys are unchanged, so a bucket-to-bucket copy is enough).
 
 ---
 
@@ -280,7 +286,7 @@ Once the new server is verified and team is using it:
 | Make.com scenarios silently failing              | Old webhook URLs                                  | Update each scenario's HTTP-request URL                                                                        |
 | Jira "Connect" fails with `redirect_uri_mismatch`| Atlassian app still expects the old URL          | Update Callback URL in Atlassian console; users must re-connect                                                |
 | Friday PDF emails missing                        | `PUBLIC_BASE_URL` still pointing at Emergent     | Update `.env` and restart backend                                                                              |
-| Attachment uploads return 500                    | `EMERGENT_LLM_KEY` not valid outside Emergent    | Migrate to plain S3 (Phase 6 → Object storage section)                                                         |
+| Attachment uploads return 503                    | No storage configured / `EMERGENT_LLM_KEY` not valid outside Emergent | Set `STORAGE_BACKEND=s3` or `local` (Phase 6 → Object storage section)                         |
 
 ---
 
@@ -288,8 +294,8 @@ Once the new server is verified and team is using it:
 
 | File                                     | Emergent-specific?    | What to do on migration                                                                              |
 | ---------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
-| `/app/backend/server.py`                 | No (mostly)           | The attachment-uploader section uses `EMERGENT_LLM_KEY` — replace with plain `boto3` if not Emergent |
-| `/app/backend/requirements.txt`          | Has `emergentintegrations==0.1.0` | Keep if you keep `EMERGENT_LLM_KEY`; remove if migrating to plain S3                          |
+| `/app/backend/server.py`                 | No                    | Storage is chosen by env vars (`backend/storage.py`)                                                  |
+| `/app/backend/requirements.txt`          | No                    | Installs from public PyPI (`emergentintegrations` was unused and has been removed)                    |
 | `/app/frontend/src/**`                   | No                    | Nothing changes                                                                                      |
 | `/app/frontend/.env`                     | URL hardcoded         | Update `REACT_APP_BACKEND_URL` to new domain                                                         |
 | `/app/backend/.env`                      | URL + emergent key    | Update `PUBLIC_BASE_URL`; optionally drop `EMERGENT_LLM_KEY`                                         |

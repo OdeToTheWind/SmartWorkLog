@@ -1,5 +1,5 @@
 """Smart WorkLog AI — backend API tests"""
-import os, uuid, time, pytest, requests
+import os, uuid, pytest, requests
 
 # Live end-to-end tests: only run when pointed at a deployed backend, e.g.
 #   WORKLOG_E2E_URL=https://staging.example.com pytest backend/tests/test_worklog_api.py
