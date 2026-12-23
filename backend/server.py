@@ -18,10 +18,10 @@ from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
 from worklog import (config, database, common, ai, routes_auth, routes_people, routes_tasks, routes_updates,
-                     files, telegram_bot, reports, lifecycle)
+                     files, telegram_bot, reports, lifecycle, policies, attendance)
 
 _MODULES = (config, database, common, ai, routes_auth, routes_people, routes_tasks, routes_updates, files,
-            telegram_bot, reports, lifecycle)
+            telegram_bot, reports, lifecycle, policies, attendance)
 for _m in _MODULES:
     for _k, _v in vars(_m).items():
         if not _k.startswith("__") and not isinstance(_v, types.ModuleType):
@@ -39,7 +39,7 @@ async def lifespan(_app):
 app = FastAPI(title="Smart WorkLog AI", lifespan=lifespan)
 
 # Extensions register routes on `common.api` and may add middleware to `app`, so load them before mounting.
-for _ext in ("advanced", "billing", "seed"):
+for _ext in ("advanced", "projects", "leave_policies", "billing", "seed"):
     importlib.import_module(_ext)
 app.include_router(common.api)
 

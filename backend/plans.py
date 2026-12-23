@@ -22,24 +22,28 @@ _BASE = {"jarvis", "worklog", "timesheet_export", "autopilot"}
 
 PLANS: Dict[str, Dict[str, Any]] = {
     "solo": {
+        "ai_monthly_per_person": 3000,  # roadmap 2.6, scaled by role in worklog/policies.py
         "price": {"INR": 0, "USD": 0}, "self_serve": True,
         "label": "Solo", "tagline": "For freelancers & solopreneurs",
         "max_users": 1, "ai_daily": 150,
         "features": set(_BASE),
     },
     "team": {
+        "ai_monthly_per_person": 600,  # roadmap 2.6, scaled by role in worklog/policies.py
         "price": {"INR": 149, "USD": 3}, "self_serve": True,
         "label": "Team", "tagline": "For small teams up to 25",
         "max_users": 25, "ai_daily": 1000,
         "features": _BASE | {"teams", "bulk_import", "team_timesheets"},
     },
     "business": {
+        "ai_monthly_per_person": 1000,  # roadmap 2.6, scaled by role in worklog/policies.py
         "price": {"INR": 249, "USD": 5}, "self_serve": True,
         "label": "Business", "tagline": "For growing companies up to 250",
         "max_users": 250, "ai_daily": 5000,
         "features": _BASE | {"teams", "bulk_import", "team_timesheets", "audit_export"},
     },
     "enterprise": {
+        "ai_monthly_per_person": None,  # roadmap 2.6, scaled by role in worklog/policies.py
         "price": None, "self_serve": False,
         "label": "Enterprise", "tagline": "Unlimited seats, compliance controls",
         "max_users": None, "ai_daily": None,
@@ -95,4 +99,4 @@ def settings_of(company: Optional[dict]) -> Dict[str, Any]:
 def public_plan(key: str) -> Dict[str, Any]:
     p = PLANS[key]
     return {"key": key, "label": p["label"], "tagline": p["tagline"], "max_users": p["max_users"],
-            "ai_daily": p["ai_daily"], "price": p["price"], "self_serve": p["self_serve"], "features": [f for f in FEATURES if f in p["features"]]}
+            "ai_daily": p["ai_daily"], "ai_monthly_per_person": p["ai_monthly_per_person"], "price": p["price"], "self_serve": p["self_serve"], "features": [f for f in FEATURES if f in p["features"]]}

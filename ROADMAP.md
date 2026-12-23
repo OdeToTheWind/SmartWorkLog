@@ -25,12 +25,12 @@ Status: ✅ done in code · 🟡 code ready, needs an owner step · ⏳ not star
 | # | Item | Depends on | Status |
 |---|---|---|---|
 | 2.0 | Tidy the backend | 0.4 | ✅ `server.py` split into the `worklog/` package (same 90 routes, same order); `worker.py` runs jobs outside the web process; per-firing database lock for multi-server safety |
-| 2.1 | Per-team and per-person policies | 2.0 | ⏳ |
-| 2.2 | Work mode and attendance | 2.1 | ⏳ |
-| 2.3 | Offline logging | — | ⏳ |
-| 2.4 | Clients, projects, billable time | 2.1 | ⏳ |
-| 2.5 | Leave policies | 2.1 | ⏳ |
-| 2.6 | Per-person AI allowance | 2.1, 1.1 | ⏳ |
+| 2.1 | Per-team and per-person policies | 2.0 | ✅ Company → team → person layers (`worklog/policies.py`): workday, overload, work modes, location rule, weekly off, holiday region, extra approvers, timesheet approval, auto-timer, AI allowance; editor in Workspace; leave and timesheet approval follow it |
+| 2.2 | Work mode and attendance | 2.1 | ✅ Check in/out as office, remote, field or client site (sidebar); location only with consent, stored to ~100 m, never shown to supervisors; today board for managers; forgotten check-outs capped at the workday |
+| 2.3 | Offline logging | — | ✅ App opens offline (service worker caches the app bundles); time entries and daily updates queue on the device and sync on reconnect; device-made ids make a double sync harmless; queue cleared on sign-out |
+| 2.4 | Clients, projects, billable time | 2.1 | ✅ Clients, projects (rate, currency, budget), billable flag on entries (tasks pass their project to timers), weekly submit → approve / send back with week lock, billable report + CSV |
+| 2.5 | Leave policies | 2.1 | ✅ Leave types (imports the setup-kit CSV), yearly balances, HR adjustments, carry-forward (scheduled in January, idempotent), holidays per region; weekly off days and holidays are not counted |
+| 2.6 | Per-person AI allowance | 2.1, 1.1 | ✅ Monthly allowance per person = plan base × role factor, overridable per team or person; enforced alongside the company daily cap |
 
 ## Phase 3 — Growth and add-ons (months 4–7)
 | # | Item | Depends on | Status |

@@ -5,7 +5,7 @@ Everything needed to take a client company from signed order to live in one work
 ## Before the day (send to the client 3+ days ahead)
 - [ ] Signed order / subscription started (Workspace → Billing) or trial extended (`python manage.py extend-trial <company_id> --days 14`).
 - [ ] Client fills [`people.csv`](./people.csv) — one row per person. `role` is one of `super_admin, hr, supervisor, developer, team_member, employee`. `supervisor_email` must be someone in the same file. Leave `password` out: temporary passwords are generated and shown once.
-- [ ] Client fills [`leave-types.csv`](./leave-types.csv) and [`leave-holidays.csv`](./leave-holidays.csv) (used when leave policies ship — roadmap 2.5; until then keep them for the HR handbook).
+- [ ] Client fills [`leave-types.csv`](./leave-types.csv) and [`leave-holidays.csv`](./leave-holidays.csv) — HR imports both on the **Leave** page (Leave setup → CSV buttons). Set each person's or team's `holiday_region` in Workspace → Team & person policies if holidays differ by office.
 - [ ] Client names an owner (Super Admin), an HR lead and a pilot team.
 - [ ] Client shares the **Employee Data Notice** (`/legal/consent`) with staff, adapted with their name and HR contact — they are the Data Fiduciary for their employees' data.
 - [ ] If they want Telegram: each person adds their `@username` in *History → Telegram*, then sends `/start` to the bot.

@@ -1,11 +1,13 @@
 """Daily updates, leave, notifications, audit log, dashboards."""
+import re
 from fastapi import Depends, HTTPException
 from typing import Optional, Dict, Any
 from datetime import datetime, timezone, timedelta, date
 from worklog.database import db
-from worklog.common import DailyUpdateIn, LeaveApproveIn, LeaveIn, TokenUser, api, audit, current_user, gen_id, notify, now_iso, require_roles, supervised_ids, today_utc
+from worklog.common import DailyUpdateIn, LEAVE_REQUEST_HOOKS, LeaveApproveIn, LeaveIn, TokenUser, api, audit, current_user, gen_id, notify, now_iso, require_roles, supervised_ids, today_utc
 from worklog.ai import ai_digest, ai_parse_update
 from worklog.routes_tasks import _create_recurring_next
+from worklog import policies
 
 # ---------- DAILY UPDATES ----------
 @api.post("/daily-updates")
@@ -14,7 +16,24 @@ async def submit_daily_update(body: DailyUpdateIn, u: TokenUser = Depends(curren
         raise HTTPException(400, "Message is required")
     if body.mood_score is not None and not (1 <= body.mood_score <= 5):
         raise HTTPException(400, "mood_score must be between 1 and 5")
+    if body.client_id:
+        if not re.match(r"^[A-Za-z0-9_-]{8,64}$", body.client_id):
+            raise HTTPException(400, "client_id must be 8-64 letters, digits, - or _")
+        dup = await db.daily_updates.find_one({"company_id": u.company_id, "user_id": u.user_id, "client_id": body.client_id},
+                                              {"_id": 0})
+        if dup:
+            return {"ok": True, "duplicate": True, "ai_reply": dup.get("ai_reply"), "summary": dup.get("ai_summary"),
+                    "streak": (await db.users.find_one({"id": u.user_id}, {"_id": 0, "streak_count": 1}) or {}).get("streak_count", 0)}
     today = today_utc().isoformat()
+    is_today = True
+    if body.date and body.date[:10] != today:
+        try:
+            d = date.fromisoformat(body.date[:10])
+        except ValueError:
+            raise HTTPException(400, "date must be YYYY-MM-DD")
+        if not today_utc() - timedelta(days=3) <= d < today_utc():
+            raise HTTPException(400, "An offline update can be dated today or up to 3 days back")
+        today, is_today = d.isoformat(), False
     tasks = await db.tasks.find({"company_id": u.company_id, "archived": {"$ne": True},
                                  "$or": [{"assigned_to_user_id": u.user_id}, {"shared_with_user_ids": u.user_id}]},
                                 {"_id": 0}).to_list(500)
@@ -30,7 +49,8 @@ async def submit_daily_update(body: DailyUpdateIn, u: TokenUser = Depends(curren
         "completed_task_ids": body.completed_task_ids, "in_progress_task_ids": body.in_progress_task_ids,
         "blocker_text": body.blocker_text, "mood_score": body.mood_score or ai["mood_score"],
         "urgency": ai["urgency"], "ai_summary": ai["summary"], "ai_reply": ai["ai_reply"],
-        "language": ai["language"], "submitted_at": now_iso(),
+        "language": ai["language"], "submitted_at": now_iso(), "client_id": body.client_id,
+        "synced_late": not is_today,
     }
     # upsert per (user, date)
     await db.daily_updates.update_one({"company_id": u.company_id, "user_id": u.user_id, "date": today}, {"$set": doc}, upsert=True)
@@ -42,7 +62,10 @@ async def submit_daily_update(body: DailyUpdateIn, u: TokenUser = Depends(curren
             await _create_recurring_next(prev, u)
     for tid in body.in_progress_task_ids:
         await db.tasks.update_one({"id": tid, "company_id": u.company_id}, {"$set": {"status": "in_progress", "updated_at": now_iso()}})
-    # Streak: only the first update of the day counts
+    # Streak: only the first update of the day counts (a late offline update for an earlier day leaves it alone)
+    if not is_today:
+        user_doc = await db.users.find_one({"id": u.user_id}, {"_id": 0})
+        return {"ok": True, "ai_reply": ai["ai_reply"], "summary": ai["summary"], "streak": user_doc.get("streak_count", 0)}
     yesterday = (today_utc() - timedelta(days=1)).isoformat()
     yest = await db.daily_updates.find_one({"company_id": u.company_id, "user_id": u.user_id, "date": yesterday}, {"_id": 0})
     user_doc = await db.users.find_one({"id": u.user_id}, {"_id": 0})
@@ -95,33 +118,38 @@ async def request_leave(body: LeaveIn, u: TokenUser = Depends(current_user)):
     doc = {"id": lid, "company_id": u.company_id, "user_id": u.user_id,
            "start_date": body.start_date, "end_date": body.end_date, "leave_type": body.leave_type,
            "reason": body.reason, "status": "pending", "created_at": now_iso()}
+    for hook in LEAVE_REQUEST_HOOKS:
+        extra = await hook(doc, u)
+        if extra:
+            doc.update(extra)
     await db.leaves.insert_one(doc)
-    user_doc = await db.users.find_one({"id": u.user_id}, {"_id": 0})
-    sup = user_doc.get("supervisor_id")
-    if sup:
-        await notify(u.company_id, sup, "leave_requested", f"{u.name} requested leave {body.start_date} → {body.end_date}", None)
+    user_doc = await db.users.find_one({"id": u.user_id}, {"_id": 0, "password_hash": 0})
+    approvers = set((await policies.effective(user_doc)).get("approver_ids") or [])
+    if user_doc.get("supervisor_id"):
+        approvers.add(user_doc["supervisor_id"])
+    for a in (approvers - {u.user_id}) if doc["status"] == "pending" else ():
+        await notify(u.company_id, a, "leave_requested", f"{u.name} requested leave {body.start_date} → {body.end_date}", None)
     doc.pop("_id", None)
     return doc
 
 @api.get("/leaves")
 async def list_leaves(u: TokenUser = Depends(current_user)):
     q = {"company_id": u.company_id}
-    if u.role == "supervisor":
-        q["user_id"] = {"$in": await supervised_ids(u) + [u.user_id]}
-    elif u.role in ("employee", "team_member", "developer"):
-        q["user_id"] = u.user_id
+    if u.role not in ("hr", "super_admin"):
+        # your own leave, plus leave you may decide (reports and people whose policy names you as approver)
+        q["user_id"] = {"$in": await policies.approvee_ids(u) + [u.user_id]}
     items = await db.leaves.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)
     return items
 
 @api.post("/leaves/{lid}/approve")
-async def approve_leave(lid: str, body: LeaveApproveIn, u: TokenUser = Depends(require_roles("supervisor","hr","super_admin"))):
+async def approve_leave(lid: str, body: LeaveApproveIn, u: TokenUser = Depends(current_user)):
     leave = await db.leaves.find_one({"id": lid, "company_id": u.company_id}, {"_id": 0})
     if not leave:
         raise HTTPException(404, "Leave not found")
     if leave["user_id"] == u.user_id:
         raise HTTPException(403, "You cannot approve your own leave")
-    if u.role == "supervisor" and leave["user_id"] not in await supervised_ids(u):
-        raise HTTPException(403, "You can only decide leave for your own reports")
+    if not await policies.can_approve(u, leave["user_id"]):
+        raise HTTPException(403, "You can only decide leave for your own reports or people you approve for")
     if leave.get("status") != "pending":
         raise HTTPException(400, f"Leave already {leave.get('status')}")
     await db.leaves.update_one({"id": lid}, {"$set": {"status": "approved" if body.approved else "rejected", "approved_by": u.user_id, "approval_note": body.note, "decided_at": now_iso()}})

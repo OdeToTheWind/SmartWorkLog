@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useWorkspace, downloadFile, fmtMinutes } from "../lib/workspace";
+import { sendOrQueue } from "../lib/offline";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -34,7 +35,10 @@ export default function WorkLog() {
   const [running, setRunning] = useState(null);
   const [taskId, setTaskId] = useState(NONE);
   const [note, setNote] = useState("");
-  const [manual, setManual] = useState({ task: NONE, date: today(), hours: "", minutes: "", note: "" });
+  const [manual, setManual] = useState({ task: NONE, project: NONE, date: today(), hours: "", minutes: "", note: "" });
+  const [projects, setProjects] = useState([]);
+  const [projectId, setProjectId] = useState(NONE);
+  const [weekStatus, setWeekStatus] = useState(null);
   const [week, setWeek] = useState(mondayOf(today()));
   const [person, setPerson] = useState(user.id);
   const [sheet, setSheet] = useState(null);
@@ -57,11 +61,14 @@ export default function WorkLog() {
         api.get("/time/entries", { params: { start: week, end: addDays(week, 6), ...(viewingSelf ? {} : { user_id: person }) } }),
       ]);
       setSheet(ts.data); setEntries(en.data);
+      const subs = await api.get("/timesheets", { params: viewingSelf ? {} : { user_id: person } }).catch(() => ({ data: [] }));
+      setWeekStatus(subs.data.find((x) => x.week_start === week && x.user_id === person) || null);
     } catch (e) { toast.error(e?.response?.data?.detail || "Could not load timesheet"); }
   }, [week, person, viewingSelf]);
 
   useEffect(() => {
     api.get("/tasks").then(({ data }) => setTasks(data)).catch(() => {});
+    api.get("/projects").then(({ data }) => setProjects(data)).catch(() => {});
     if (isManager && has("team_timesheets")) api.get("/users").then(({ data }) => setPeople(data)).catch(() => {});
     loadTimer();
     const onT = () => { loadTimer(); loadSheet(); };
@@ -74,7 +81,8 @@ export default function WorkLog() {
 
   const start = async () => {
     try {
-      await api.post("/time/start", { task_id: taskId === NONE ? null : taskId, note: note || null });
+      await api.post("/time/start", { task_id: taskId === NONE ? null : taskId, note: note || null,
+                                      project_id: projectId === NONE ? null : projectId });
       setNote(""); changed(); toast.success("Timer started");
     } catch (e) { toast.error(e?.response?.data?.detail || "Failed"); }
   };
@@ -86,8 +94,13 @@ export default function WorkLog() {
     const minutes = (Number(manual.hours) || 0) * 60 + (Number(manual.minutes) || 0);
     if (minutes < 1) { toast.error("Enter the time spent"); return; }
     try {
-      await api.post("/time/entries", { task_id: manual.task === NONE ? null : manual.task, date: manual.date, minutes, note: manual.note || null });
-      setManual({ ...manual, hours: "", minutes: "", note: "" }); changed(); toast.success("Time logged");
+      const res = await sendOrQueue("time", {
+        task_id: manual.task === NONE ? null : manual.task, date: manual.date, minutes, note: manual.note || null,
+        project_id: manual.project === NONE ? null : manual.project,
+      });
+      setManual({ ...manual, hours: "", minutes: "", note: "" });
+      if (res.queued) toast.success("Saved on this device — it will sync when you're back online");
+      else { changed(); toast.success("Time logged"); }
     } catch (e) { toast.error(e?.response?.data?.detail || "Failed"); }
   };
   const remove = async (id) => {
@@ -102,13 +115,28 @@ export default function WorkLog() {
     if (draft.trim().length < 5) return;
     setSubmitting(true);
     try {
-      await api.post("/daily-updates", { raw_message: draft });
-      toast.success("Submitted as today's daily update"); setDraft("");
+      const res = await sendOrQueue("update", { raw_message: draft, date: today() });
+      toast.success(res.queued ? "Saved on this device — it will be submitted when you're back online" : "Submitted as today's daily update");
+      setDraft("");
     } catch (e) { toast.error(e?.response?.data?.detail || "Failed"); } finally { setSubmitting(false); }
+  };
+  const submitWeek = async () => {
+    try { await api.post("/timesheets/submit", { week_start: week }); toast.success("Week submitted for approval"); loadSheet(); }
+    catch (e) { toast.error(e?.response?.data?.detail || "Failed"); }
   };
   const exportCsv = (all) => downloadFile("/time/export.csv",
     { start: week, end: addDays(week, 6), ...(all ? { all_people: true } : viewingSelf ? {} : { user_id: person }) },
     `timesheet-${week}${all ? "-team" : ""}.csv`).catch(() => toast.error("Export failed"));
+
+  const ProjectSelect = ({ value, onChange, testid }) => projects.length === 0 ? null : (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger data-testid={testid}><SelectValue placeholder="Project" /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NONE}>No project (or the task's)</SelectItem>
+        {projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.client_name ? `${p.client_name} · ` : ""}{p.name}{p.billable ? " · billable" : ""}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
 
   const TaskSelect = ({ value, onChange, testid }) => (
     <Select value={value} onValueChange={onChange}>
@@ -142,6 +170,7 @@ export default function WorkLog() {
             ) : (
               <>
                 <TaskSelect value={taskId} onChange={setTaskId} testid="wl-task" />
+                <ProjectSelect value={projectId} onChange={setProjectId} testid="wl-project" />
                 <Input placeholder="What are you working on? (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
                 <Button onClick={start} className="w-full" data-testid="wl-start"><Play size={16} weight="fill" className="mr-1" /> Start timer</Button>
               </>
@@ -153,6 +182,7 @@ export default function WorkLog() {
           <CardHeader><CardTitle className="text-base flex items-center gap-2"><Plus size={18} /> Add time manually</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <TaskSelect value={manual.task} onChange={(v) => setManual({ ...manual, task: v })} testid="wl-manual-task" />
+            <ProjectSelect value={manual.project} onChange={(v) => setManual({ ...manual, project: v })} testid="wl-manual-project" />
             <div className="grid grid-cols-3 gap-2">
               <div><Label className="text-xs">Date</Label><Input type="date" max={today()} value={manual.date} onChange={(e) => setManual({ ...manual, date: e.target.value })} /></div>
               <div><Label className="text-xs">Hours</Label><Input type="number" min="0" max="12" value={manual.hours} onChange={(e) => setManual({ ...manual, hours: e.target.value })} data-testid="wl-hours" /></div>
@@ -202,6 +232,16 @@ export default function WorkLog() {
                 </SelectContent>
               </Select>
             )}
+            {weekStatus && (
+              <span className={`text-xs px-2 py-1 rounded-full ${weekStatus.status === "approved" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : weekStatus.status === "rejected" ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"}`}
+                    title={weekStatus.decision_note || ""} data-testid="wl-week-status">
+                {weekStatus.status === "rejected" ? "Sent back" : weekStatus.status[0].toUpperCase() + weekStatus.status.slice(1)}
+                {weekStatus.decision_note ? `: ${weekStatus.decision_note}` : ""}
+              </span>
+            )}
+            {viewingSelf && (!weekStatus || weekStatus.status === "rejected") && sheet?.total_minutes > 0 && (
+              <Button size="sm" onClick={submitWeek} data-testid="wl-submit-week">Submit week</Button>
+            )}
             {has("timesheet_export") && <Button size="sm" variant="outline" onClick={() => exportCsv(false)} data-testid="wl-export"><Download size={14} className="mr-1" /> CSV</Button>}
             {people.length > 0 && <Button size="sm" variant="outline" onClick={() => exportCsv(true)}><Download size={14} className="mr-1" /> Team CSV</Button>}
           </div>
@@ -219,8 +259,8 @@ export default function WorkLog() {
               <tbody>
                 {sheet.rows.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-slate-500 dark:text-zinc-400">No time logged this week.</td></tr>}
                 {sheet.rows.map((r) => (
-                  <tr key={r.task_id || "none"} className="border-t border-slate-100 dark:border-zinc-800">
-                    <td className="py-2 pr-2 max-w-[220px] truncate">{r.title}</td>
+                  <tr key={`${r.task_id || "none"}-${r.project_id || ""}`} className="border-t border-slate-100 dark:border-zinc-800">
+                    <td className="py-2 pr-2 max-w-[220px] truncate">{r.title}{r.project_name && <span className="block text-[11px] text-slate-500 dark:text-zinc-400">{r.project_name}</span>}</td>
                     {sheet.days.map((d) => <td key={d} className="py-2 px-1 text-right tabular-nums text-slate-600 dark:text-zinc-300">{r.minutes_by_day[d] ? fmtMinutes(r.minutes_by_day[d]) : "–"}</td>)}
                     <td className="py-2 pl-2 text-right font-medium tabular-nums">{fmtMinutes(r.total)}</td>
                   </tr>
@@ -231,7 +271,7 @@ export default function WorkLog() {
                   <tr className="border-t-2 border-slate-200 dark:border-zinc-700 font-semibold">
                     <td className="py-2">Total</td>
                     {sheet.days.map((d) => <td key={d} className="py-2 px-1 text-right tabular-nums">{sheet.totals_by_day[d] ? fmtMinutes(sheet.totals_by_day[d]) : "–"}</td>)}
-                    <td className="py-2 pl-2 text-right tabular-nums">{fmtMinutes(sheet.total_minutes)}</td>
+                    <td className="py-2 pl-2 text-right tabular-nums">{fmtMinutes(sheet.total_minutes)}{sheet.billable_minutes > 0 && <div className="text-[11px] font-normal text-emerald-700 dark:text-emerald-400">{fmtMinutes(sheet.billable_minutes)} billable</div>}</td>
                   </tr>
                 </tfoot>
               )}
@@ -244,10 +284,10 @@ export default function WorkLog() {
                 {entries.map((e) => (
                   <div key={e.id} className="flex items-center gap-3 py-2 text-sm">
                     <span className="w-24 text-slate-500 dark:text-zinc-400">{e.date}</span>
-                    <span className="flex-1 truncate">{e.task_title || "General work"}{e.note ? <span className="text-slate-500 dark:text-zinc-400"> — {e.note}</span> : null}</span>
+                    <span className="flex-1 truncate">{e.project_name && <span className="text-xs text-slate-500 dark:text-zinc-400 mr-1">[{e.project_name}{e.billable ? " $" : ""}]</span>}{e.task_title || "General work"}{e.note ? <span className="text-slate-500 dark:text-zinc-400"> — {e.note}</span> : null}</span>
                     <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800">{e.source}</span>
                     <span className="w-16 text-right tabular-nums">{e.minutes == null ? "running" : fmtMinutes(e.minutes)}</span>
-                    {(viewingSelf || isManager) && e.minutes != null && (
+                    {(viewingSelf || isManager) && e.minutes != null && !e.locked && (!weekStatus || weekStatus.status === "rejected") && (
                       <button onClick={() => remove(e.id)} className="text-slate-400 hover:text-red-600" title="Delete entry"><Trash size={14} /></button>
                     )}
                   </div>

@@ -24,6 +24,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 import server as core
+from worklog import policies
 from plans import PLANS, PLAN_ORDER, FEATURES, plan_of, has_feature, settings_of, public_plan, billing_enabled
 
 api = core.api
@@ -87,11 +88,14 @@ async def _ai_used_today(company_id: str) -> int:
     return int((row or {}).get("count", 0))
 
 
-async def consume_ai_quota(company_id: str, n: int = 1):
+async def consume_ai_quota(company_id: str, n: int = 1, user_id: Optional[str] = None):
+    """Company daily cap (plan) and, when a person is known, their monthly allowance (worklog/policies.py)."""
     company = await core.get_company(company_id)
     limit = PLANS[plan_of(company)]["ai_daily"]
     if limit is not None and await _ai_used_today(company_id) + n > limit:
         raise HTTPException(429, f"Daily AI limit of your plan ({limit} requests) reached. It resets at 00:00 UTC.")
+    if user_id:
+        await policies.consume_person_allowance(company_id, user_id, n)
     await db.ai_usage.update_one({"company_id": company_id, "date": core.today_utc().isoformat()},
                                  {"$inc": {"count": n}}, upsert=True)
 
@@ -230,6 +234,8 @@ MAX_ENTRY_MIN = 12 * 60
 class TimerStartIn(BaseModel):
     task_id: Optional[str] = None
     note: Optional[str] = None
+    project_id: Optional[str] = None
+    billable: Optional[bool] = None
 
 
 class TimerStopIn(BaseModel):
@@ -237,10 +243,22 @@ class TimerStopIn(BaseModel):
 
 
 class ManualEntryIn(BaseModel):
+    id: Optional[str] = None          # device-generated id (offline sync): sending it twice never duplicates
     task_id: Optional[str] = None
     date: str
     minutes: float
     note: Optional[str] = None
+    project_id: Optional[str] = None
+    billable: Optional[bool] = None
+
+
+_CLIENT_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+
+# async fn(u: TokenUser, doc: dict, extra: dict) — may enrich a new time entry (project, billable) or refuse it
+# (e.g. the week's timesheet is approved). extra = {"project_id", "billable"} from the request. See projects.py.
+TIME_ENTRY_HOOKS: List[Any] = []
+# async fn(u: TokenUser, entry: dict) — may refuse deleting an entry
+TIME_DELETE_HOOKS: List[Any] = []
 
 
 async def _require_worklog(u: TokenUser):
@@ -262,13 +280,12 @@ async def _running(user_id: str) -> Optional[dict]:
 
 
 async def _stop_entry(entry: dict, note: Optional[str] = None, reason: str = "stopped") -> dict:
-    company = await core.get_company(entry["company_id"])
     start = _parse_dt(entry["started_at"]) or _now()
     minutes = max(0.0, (_now() - start).total_seconds() / 60.0)
     capped = False
     if minutes > MAX_ENTRY_MIN:
         # Forgotten timer: cap at one workday instead of logging e.g. a whole weekend
-        minutes, capped = float(settings_of(company)["workday_hours"]) * 60, True
+        minutes, capped = float((await policies.effective_for(entry["user_id"], entry["company_id"]))["workday_hours"]) * 60, True
     upd = {"ended_at": core.now_iso(), "minutes": round(minutes, 1), "capped": capped, "stop_reason": reason}
     if note:
         upd["note"] = note
@@ -276,14 +293,17 @@ async def _stop_entry(entry: dict, note: Optional[str] = None, reason: str = "st
     return {**entry, **upd}
 
 
-async def _start_entry(u: TokenUser, task: Optional[dict], note: Optional[str], source: str) -> dict:
-    running = await _running(u.user_id)
-    if running:
-        await _stop_entry(running, reason="switched")
+async def _start_entry(u: TokenUser, task: Optional[dict], note: Optional[str], source: str,
+                       project_id: Optional[str] = None, billable: Optional[bool] = None) -> dict:
     doc = {"id": core.gen_id(), "company_id": u.company_id, "user_id": u.user_id,
            "task_id": task["id"] if task else None, "task_title": task["title"] if task else None,
            "started_at": core.now_iso(), "ended_at": None, "minutes": None, "date": core.today_utc().isoformat(),
            "note": note, "source": source, "created_at": core.now_iso()}
+    for hook in TIME_ENTRY_HOOKS:
+        await hook(u, doc, {"project_id": project_id, "billable": billable, "task": task})
+    running = await _running(u.user_id)
+    if running:
+        await _stop_entry(running, reason="switched")
     await db.time_entries.insert_one(doc)
     doc.pop("_id", None)
     return doc
@@ -293,7 +313,7 @@ async def _start_entry(u: TokenUser, task: Optional[dict], note: Optional[str], 
 async def timer_start(body: TimerStartIn, u: TokenUser = Depends(current_user)):
     await _require_worklog(u)
     task = await _check_task_for_log(u, body.task_id)
-    return await _start_entry(u, task, body.note, "timer")
+    return await _start_entry(u, task, body.note, "timer", body.project_id, body.billable)
 
 
 @api.post("/time/stop")
@@ -321,12 +341,27 @@ async def _create_manual_entry(u: TokenUser, body: ManualEntryIn, source: str = 
         raise HTTPException(400, "Cannot log time in the future")
     if not 1 <= body.minutes <= MAX_ENTRY_MIN:
         raise HTTPException(400, f"minutes must be between 1 and {MAX_ENTRY_MIN}")
+    if body.id is not None:
+        if not _CLIENT_ID.match(body.id):
+            raise HTTPException(400, "id must be 8-64 letters, digits, - or _")
+        existing = await db.time_entries.find_one({"id": body.id}, {"_id": 0})
+        if existing:
+            if existing["user_id"] != u.user_id:
+                raise HTTPException(409, "This id is already used")
+            return {**existing, "duplicate": True}  # same entry synced twice
     task = await _check_task_for_log(u, body.task_id)
-    doc = {"id": core.gen_id(), "company_id": u.company_id, "user_id": u.user_id,
+    doc = {"id": body.id or core.gen_id(), "company_id": u.company_id, "user_id": u.user_id,
            "task_id": task["id"] if task else None, "task_title": task["title"] if task else None,
            "started_at": None, "ended_at": core.now_iso(), "minutes": round(float(body.minutes), 1),
            "date": d.isoformat(), "note": body.note, "source": source, "created_at": core.now_iso()}
-    await db.time_entries.insert_one(doc)
+    for hook in TIME_ENTRY_HOOKS:
+        await hook(u, doc, {"project_id": body.project_id, "billable": body.billable, "task": task})
+    try:
+        await db.time_entries.insert_one(doc)
+    except Exception as e:  # unique index on id: a parallel sync of the same entry won the race
+        if body.id and "duplicate" in str(e).lower():
+            return {**(await db.time_entries.find_one({"id": body.id}, {"_id": 0})), "duplicate": True}
+        raise
     doc.pop("_id", None)
     return doc
 
@@ -369,6 +404,8 @@ async def delete_entry(entry_id: str, u: TokenUser = Depends(current_user)):
         raise HTTPException(404, "Entry not found")
     if e["user_id"] != u.user_id and not await can_manage_user(u, e["user_id"]):
         raise HTTPException(403, "Not allowed")
+    for hook in TIME_DELETE_HOOKS:
+        await hook(u, e)
     await db.time_entries.delete_one({"id": entry_id})
     if e["user_id"] != u.user_id:
         await core.audit(u.company_id, "time_entry_deleted", u.user_id, e["user_id"], e.get("task_id"), e, None)
@@ -392,22 +429,27 @@ async def _timesheet(company_id: str, user_ids: List[str], days: List[date]) -> 
         if mins is None:  # running timer counts up to now
             st = _parse_dt(e.get("started_at"))
             mins = min(MAX_ENTRY_MIN, (_now() - st).total_seconds() / 60.0) if st else 0
-        k = e.get("task_id") or "__none__"
+        k = (e.get("task_id") or "__none__", e.get("project_id") or "")
         r = rows.setdefault(k, {"task_id": e.get("task_id"), "title": e.get("task_title") or "Untracked / general",
-                                "minutes_by_day": {d: 0.0 for d in keys}, "total": 0.0})
+                                "project_id": e.get("project_id"), "project_name": e.get("project_name"),
+                                "minutes_by_day": {d: 0.0 for d in keys}, "total": 0.0, "billable_minutes": 0.0})
         if e["date"] in r["minutes_by_day"]:
             r["minutes_by_day"][e["date"]] += mins
             r["total"] += mins
+            if e.get("billable"):
+                r["billable_minutes"] += mins
     out_rows = []
     totals = {d: 0.0 for d in keys}
     for r in sorted(rows.values(), key=lambda x: -x["total"]):
         r["minutes_by_day"] = {d: round(v, 1) for d, v in r["minutes_by_day"].items()}
         r["total"] = round(r["total"], 1)
+        r["billable_minutes"] = round(r["billable_minutes"], 1)
         for d, v in r["minutes_by_day"].items():
             totals[d] += v
         out_rows.append(r)
     return {"days": keys, "rows": out_rows, "totals_by_day": {d: round(v, 1) for d, v in totals.items()},
-            "total_minutes": round(sum(totals.values()), 1)}
+            "total_minutes": round(sum(totals.values()), 1),
+            "billable_minutes": round(sum(r["billable_minutes"] for r in out_rows), 1)}
 
 
 @api.get("/time/timesheet")
@@ -425,11 +467,12 @@ async def export_time(u: TokenUser = Depends(current_user), start: Optional[str]
     names = {x["id"]: x["name"] for x in await db.users.find({"company_id": u.company_id}, {"_id": 0, "id": 1, "name": 1}).to_list(100000)}
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["date", "person", "task", "minutes", "hours", "source", "note"])
+    w.writerow(["date", "person", "client", "project", "task", "billable", "minutes", "hours", "source", "note"])
     for e in sorted(entries, key=lambda x: (x["date"], names.get(x["user_id"], ""))):
         m = e.get("minutes") or 0
-        w.writerow([e["date"], _csv_safe(names.get(e["user_id"], e["user_id"])), _csv_safe(e.get("task_title") or ""),
-                    m, round(m / 60, 2), e.get("source"), _csv_safe(e.get("note") or "")])
+        w.writerow([e["date"], _csv_safe(names.get(e["user_id"], e["user_id"])), _csv_safe(e.get("client_name") or ""),
+                    _csv_safe(e.get("project_name") or ""), _csv_safe(e.get("task_title") or ""),
+                    "yes" if e.get("billable") else "no", m, round(m / 60, 2), e.get("source"), _csv_safe(e.get("note") or "")])
     return _csv_response(buf.getvalue(), "timesheet.csv")
 
 
@@ -443,7 +486,8 @@ async def _auto_timer_hook(task_before: dict, updates: dict, actor: TokenUser):
         return
     running = await _running(actor.user_id)
     if new_status == "in_progress":
-        if settings_of(company)["auto_timer"] and task_before.get("assigned_to_user_id") == actor.user_id \
+        if (await policies.effective_for(actor.user_id, actor.company_id))["auto_timer"] \
+                and task_before.get("assigned_to_user_id") == actor.user_id \
                 and not (running and running.get("task_id") == task_before["id"]):
             await _start_entry(actor, task_before, None, "auto")
     elif running and running.get("task_id") == task_before["id"]:
@@ -515,7 +559,7 @@ async def worklog_draft(body: DraftIn, u: TokenUser = Depends(current_user)):
     template = _template_worklog(act)
     draft, ai = template, False
     if core.GEMINI_API_KEY and (act["time_entries"] or act["task_events"]):
-        await consume_ai_quota(u.company_id)
+        await consume_ai_quota(u.company_id, user_id=u.user_id)
         facts = json.dumps({"time_entries": [{k: e.get(k) for k in ("task_title", "minutes", "note")} for e in act["time_entries"]],
                             "task_events": act["task_events"]}, default=str)[:6000]
         text = await asyncio.to_thread(core._gemini_call,
@@ -1021,7 +1065,7 @@ async def _jarvis_gemini(u: TokenUser, message: str, history: List[ChatTurn], pr
                 for h in history[-10:]]
     contents.append(types.Content(role="user", parts=[types.Part.from_text(text=message[:4000])]))
     for _ in range(6):
-        await consume_ai_quota(u.company_id)
+        await consume_ai_quota(u.company_id, user_id=u.user_id)
         resp = await asyncio.to_thread(_gemini_tool_turn, _system_prompt(u, plan), contents)
         calls = resp.function_calls or []
         if not calls:
@@ -1236,7 +1280,6 @@ async def run_autopilot(company_id: str) -> dict:
     company = await core.get_company(company_id)
     if not company or not has_feature(company, "autopilot") or not settings_of(company)["autopilot_enabled"]:
         return {"company_id": company_id, "skipped": True}
-    st = settings_of(company)
     now, today = _now(), core.today_utc()
     people = await db.users.find({"company_id": company_id, "active": True}, {"_id": 0, "password_hash": 0}).to_list(100000)
     by_id = {p["id"]: p for p in people}
@@ -1299,7 +1342,7 @@ async def run_autopilot(company_id: str) -> dict:
             reasons.append(f"{crit} critical tasks at once")
         if urgent >= 6:
             reasons.append(f"{urgent} high/critical tasks open")
-        if hours > float(st["overload_hours_week"]):
+        if hours > float((await policies.effective(p, company))["overload_hours_week"]):
             reasons.append(f"{hours:.0f}h logged in 7 days")
         if not reasons:
             continue
@@ -1448,7 +1491,7 @@ async def autopilot_briefing(u: TokenUser = Depends(current_user)):
                 f"Top: {rows[0]['title']}." + (f" {len(pending)} suggestion(s) await your approval." if pending else ""))
         if core.GEMINI_API_KEY:
             try:
-                await consume_ai_quota(u.company_id)
+                await consume_ai_quota(u.company_id, user_id=u.user_id)
                 ai = await asyncio.to_thread(core._gemini_call,
                                              "You are Ultron, an operations autopilot. Write a 3-sentence briefing for a manager: what matters most "
                                              "and what to do first. Only use the facts given.",
@@ -1486,3 +1529,17 @@ async def _scheduled_retention():
 
 core.SCHEDULED_JOBS.append((_scheduled_autopilot, {"minute": 17}, "autopilot_hourly"))
 core.SCHEDULED_JOBS.append((_scheduled_retention, {"hour": 2, "minute": 41}, "retention_daily"))
+
+
+async def _ensure_indexes():
+    await db.time_entries.create_index("id", unique=True)  # also makes offline re-syncs safe
+    await db.time_entries.create_index([("user_id", 1), ("ended_at", 1)])
+    await db.time_entries.create_index([("company_id", 1), ("user_id", 1), ("date", 1)])
+    await db.ai_actions.create_index("id", unique=True)
+    await db.ai_actions.create_index([("company_id", 1), ("dedupe_key", 1), ("status", 1)])
+    await db.autopilot_insights.create_index([("company_id", 1), ("key", 1), ("status", 1)])
+    await db.ai_usage.create_index([("company_id", 1), ("date", 1)], unique=True)
+    await db.jarvis_log.create_index([("company_id", 1), ("created_at", -1)])
+
+
+core.STARTUP_HOOKS.append(_ensure_indexes)

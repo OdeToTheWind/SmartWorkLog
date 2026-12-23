@@ -106,6 +106,8 @@ class PriorityChangeIn(BaseModel):
 
 class DailyUpdateIn(BaseModel):
     raw_message: str
+    client_id: Optional[str] = None   # device-generated id (offline sync): the same update is never applied twice
+    date: Optional[str] = None        # day it was written (offline sync), today or up to 3 days back
     completed_task_ids: List[str] = []
     in_progress_task_ids: List[str] = []
     blocker_text: Optional[str] = None
@@ -180,6 +182,9 @@ def require_roles(*roles: str):
 # ---------- EXTENSION HOOKS (filled by advanced.py) ----------
 # async fn(task_before: dict, updates: dict, actor: TokenUser) — called after a task is updated
 TASK_UPDATE_HOOKS: List[Any] = []
+# async fn(leave_doc: dict, actor: TokenUser) -> Optional[dict] — validate / enrich a leave request before it is
+# saved (may raise HTTPException); returned dicts are merged into the document (leave_policies.py)
+LEAVE_REQUEST_HOOKS: List[Any] = []
 # async fn() — run once at startup (indexes for extension modules)
 STARTUP_HOOKS: List[Any] = []
 # async fn(user_doc: dict, text: str) -> Optional[str] — first non-None reply wins

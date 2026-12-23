@@ -22,6 +22,8 @@ import Jarvis from "./pages/Jarvis";
 import WorkLog from "./pages/WorkLog";
 import Autopilot from "./pages/Autopilot";
 import Workspace from "./pages/Workspace";
+import Attendance from "./pages/Attendance";
+import Projects from "./pages/Projects";
 import Landing from "./pages/public/Landing";
 import Pricing from "./pages/public/Pricing";
 import Legal from "./pages/public/Legal";
@@ -74,6 +76,8 @@ function App() {
               <Route path="/worklog" element={<Protected><WorkLog /></Protected>} />
               <Route path="/autopilot" element={<Protected><Autopilot /></Protected>} />
               <Route path="/workspace" element={<Protected><Workspace /></Protected>} />
+              <Route path="/attendance" element={<Protected><Attendance /></Protected>} />
+              <Route path="/projects" element={<Protected><Projects /></Protected>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </BrowserRouter>

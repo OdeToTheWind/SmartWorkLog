@@ -6,13 +6,16 @@ import {
   HouseIcon as House, ListChecksIcon as ListChecks, UsersIcon as Users, BellIcon as Bell, CalendarIcon as Calendar, ChartLineUpIcon as ChartLineUp,
   ClipboardTextIcon as ClipboardText, SignOutIcon as SignOut, ListIcon as List, XIcon as X, TrophyIcon as Trophy, ShieldCheckIcon as ShieldCheck, KanbanIcon as Kanban,
   LockKeyIcon as LockKey, EnvelopeSimpleIcon as Envelope, SunIcon as Sun, MoonIcon as Moon, DesktopIcon as Desktop,
-  RobotIcon as Robot, TimerIcon as Timer, BrainIcon as Brain, BuildingsIcon as Buildings
+  RobotIcon as Robot, TimerIcon as Timer, BrainIcon as Brain, BuildingsIcon as Buildings,
+  IdentificationBadgeIcon as Badge, BriefcaseIcon as Briefcase
 } from "@phosphor-icons/react";
 import { useWorkspace } from "../lib/workspace";
 import TimerWidget from "./TimerWidget";
 import ChangePasswordDialog from "./ChangePasswordDialog";
 import ChangeEmailDialog from "./ChangeEmailDialog";
 import ApkDownloadBanner from "./ApkDownloadBanner";
+import OfflineSync from "./OfflineSync";
+import CheckInWidget from "./CheckInWidget";
 
 const NAV_BY_ROLE = {
   employee: [
@@ -79,6 +82,8 @@ function navFor(role, plan, has) {
   const base = (NAV_BY_ROLE[role] || []).filter((it) => plan !== "solo" || !SOLO_HIDDEN.has(it.to));
   const ai = AI_NAV.filter((it) => has(it.feature));
   const out = [base[0], ...ai, ...base.slice(1)].filter(Boolean);
+  if (plan !== "solo") out.push({ to: "/attendance", label: "Attendance", icon: Badge });
+  if (["super_admin", "hr", "supervisor"].includes(role) || plan === "solo") out.push({ to: "/projects", label: "Projects", icon: Briefcase });
   if (["super_admin", "hr"].includes(role)) out.push({ to: "/workspace", label: "Workspace", icon: Buildings });
   if (plan === "solo" && !out.some((it) => it.to === "/notifications")) out.push({ to: "/notifications", label: "Notifications", icon: Bell });
   return out;
@@ -140,6 +145,7 @@ export default function Layout({ children }) {
         })}
       </nav>
       <div className="border-t border-slate-200 dark:border-zinc-800 p-3">
+        {plan !== "solo" && <CheckInWidget />}
         {has("worklog") && <TimerWidget />}
         <div className="flex items-center gap-2 px-2 py-2">
           <div className="w-9 h-9 rounded-md flex items-center justify-center text-white font-semibold text-sm flex-shrink-0" style={{ background: roleColor }}>
@@ -214,6 +220,7 @@ export default function Layout({ children }) {
       )}
 
       <main className="lg:ml-64 p-4 sm:p-8 min-h-screen">
+        <OfflineSync />
         <div className="mb-4"><ApkDownloadBanner /></div>
         {children}
       </main>

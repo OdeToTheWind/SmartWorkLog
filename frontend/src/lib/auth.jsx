@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { api } from "./api";
+import { clearOutbox, queued } from "./offline";
 
 const AuthCtx = createContext(null);
 
@@ -26,6 +27,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
+    const waiting = queued().length;
+    if (waiting && !window.confirm(`${waiting} item(s) saved offline have not synced yet. Sign out and discard them?`)) return;
+    clearOutbox();
     localStorage.removeItem("worklog_token");
     localStorage.removeItem("worklog_user");
     setUser(null);

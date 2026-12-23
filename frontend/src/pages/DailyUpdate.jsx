@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useAuth } from "../lib/auth";
-import { api } from "../lib/api";
+import { sendOrQueue } from "../lib/offline";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
@@ -21,9 +21,10 @@ export default function DailyUpdate() {
     if (text.trim().length < 5) { toast.error("Tell us more about your day"); return; }
     setBusy(true);
     try {
-      const { data } = await api.post("/daily-updates", { raw_message: text, mood_score: mood, blocker_text: blocker || null });
-      setAiReply(data.ai_reply);
-      toast.success("Update submitted");
+      const res = await sendOrQueue("update", { raw_message: text, mood_score: mood, blocker_text: blocker || null,
+                                               date: new Date().toISOString().slice(0, 10) });
+      if (res.queued) toast.success("You're offline — saved on this device, it will be sent when you're back online");
+      else { setAiReply(res.data.ai_reply); toast.success("Update submitted"); }
       setText(""); setBlocker("");
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Failed");

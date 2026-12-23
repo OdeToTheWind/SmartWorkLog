@@ -48,3 +48,18 @@ You can see your own updates, tasks and time. Your manager sees your team's work
 - **"Read-only" banner**: your workspace's trial or subscription needs attention — tell your admin. You can still view and export.
 - **Signed out unexpectedly**: your password or email was changed, or your account was deactivated. Sign in again or ask HR.
 - **Telegram not replying**: check your username on the History page and send `/start` again.
+
+## Attendance (check in / out)
+Use the box at the bottom of the sidebar: pick how you're working today (office, remote, field, client site) and press **In**; press **Out** when you finish. Switching mode checks you out and in again. If your company asks for location, you'll see a tick box — your location is stored only to about 100 m and only HR can see it. **Attendance** shows your last 7 days; managers also see who is in today.
+
+## Working offline
+No signal? Keep going. Time you add and daily updates you write are saved on your device and sent automatically when you're back online (a yellow bar shows how many are waiting). Signing out discards anything not yet sent, after asking you.
+
+## Projects, billable time and weekly timesheets
+Pick a project when you start a timer or add time; tasks that belong to a project pass it on automatically. At the end of the week press **Submit week** on the Work Log page. Your approver approves it (the week is then locked) or sends it back with a note. Managers approve under **Projects**, keep clients and projects there, and download the billable report.
+
+## Leave balances and holidays
+The Leave page shows what you have left of each leave type and the next holidays for your office. Weekend days and holidays inside your dates are not counted. HR sets up leave types and holidays under **Leave → Leave setup** (or imports the setup-kit CSVs), can add or remove days for a person, and runs carry-forward at the start of the year (it also runs by itself in the first week of January).
+
+## Team and person rules (HR)
+**Workspace → Team & person policies**: change working hours, allowed work modes, location rule, weekly off days, holiday region, extra approvers and the monthly AI allowance for one team or one person. Empty fields follow the next level up.
