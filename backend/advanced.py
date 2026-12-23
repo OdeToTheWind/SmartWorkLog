@@ -110,6 +110,7 @@ async def get_workspace(u: TokenUser = Depends(current_user)):
         # add-ons a company bought count as features of its plan here, so the app shows them
         "plan": {**public_plan(key), "features": [f for f in FEATURES if has_feature(company, f)]},
         "addons": company.get("addons") or [],
+        "partner": bool((company.get("partner") or {}).get("enabled")),
         "brand": await core.brand_of(u.company_id),
         "settings": settings_of(company),
         "usage": {"active_users": users, "ai_requests_today": await _ai_used_today(u.company_id)},

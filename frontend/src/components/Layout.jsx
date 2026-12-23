@@ -7,7 +7,7 @@ import {
   ClipboardTextIcon as ClipboardText, SignOutIcon as SignOut, ListIcon as List, XIcon as X, TrophyIcon as Trophy, ShieldCheckIcon as ShieldCheck, KanbanIcon as Kanban,
   LockKeyIcon as LockKey, EnvelopeSimpleIcon as Envelope, SunIcon as Sun, MoonIcon as Moon, DesktopIcon as Desktop,
   RobotIcon as Robot, TimerIcon as Timer, BrainIcon as Brain, BuildingsIcon as Buildings,
-  IdentificationBadgeIcon as Badge, BriefcaseIcon as Briefcase, ChartBarIcon as ChartBar
+  IdentificationBadgeIcon as Badge, BriefcaseIcon as Briefcase, ChartBarIcon as ChartBar, CalendarDotsIcon as CalendarDots, TargetIcon as Target, GiftIcon as Gift, MoneyIcon as Money, HandshakeIcon as Handshake
 } from "@phosphor-icons/react";
 import { useWorkspace } from "../lib/workspace";
 import TimerWidget from "./TimerWidget";
@@ -78,13 +78,18 @@ const AI_NAV = [
 // Solo workspaces have no team management
 const SOLO_HIDDEN = new Set(["/people", "/leave", "/leaderboard"]);
 
-function navFor(role, plan, has) {
+function navFor(role, plan, has, partner) {
   const base = (NAV_BY_ROLE[role] || []).filter((it) => plan !== "solo" || !SOLO_HIDDEN.has(it.to));
   const ai = AI_NAV.filter((it) => has(it.feature));
   const out = [base[0], ...ai, ...base.slice(1)].filter(Boolean);
   if (plan !== "solo") out.push({ to: "/attendance", label: "Attendance", icon: Badge });
   if (["super_admin", "hr", "supervisor"].includes(role) || plan === "solo") out.push({ to: "/projects", label: "Projects", icon: Briefcase });
   out.push({ to: "/analytics", label: "Analytics", icon: ChartBar });
+  if (has("shifts")) out.push({ to: "/roster", label: "Roster", icon: CalendarDots });
+  if (has("reviews")) out.push({ to: "/reviews", label: "Goals & Reviews", icon: Target });
+  if (has("perks")) out.push({ to: "/perks", label: "Perks", icon: Gift });
+  if (has("payroll_export") && ["super_admin", "hr"].includes(role)) out.push({ to: "/payroll", label: "Payroll", icon: Money });
+  if (partner && ["super_admin", "hr"].includes(role)) out.push({ to: "/partner", label: "Clients", icon: Handshake });
   if (["super_admin", "hr"].includes(role)) out.push({ to: "/workspace", label: "Workspace", icon: Buildings });
   if (plan === "solo" && !out.some((it) => it.to === "/notifications")) out.push({ to: "/notifications", label: "Notifications", icon: Bell });
   return out;
@@ -96,6 +101,8 @@ export default function Layout({ children }) {
   const loc = useLocation();
   const [mobOpen, setMobOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
+  // Accounts made with a temporary password (e.g. by a white-label partner) must set their own first
+  useEffect(() => { if (user?.must_change_password) setPwOpen(true); }, [user?.must_change_password]);
   const [emOpen, setEmOpen] = useState(false);
   const { plan, has, pending, ws } = useWorkspace();
   const brand = ws?.brand?.enabled ? ws.brand : null;
@@ -109,7 +116,7 @@ export default function Layout({ children }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate]);
   if (!user) return null;
-  const items = ws ? navFor(user.role, plan, has) : (NAV_BY_ROLE[user.role] || []);
+  const items = ws ? navFor(user.role, plan, has, ws.partner) : (NAV_BY_ROLE[user.role] || []);
   const roleColor = ROLE_COLOR[user.role] || "#0F172A";
   const ThemeIcon = pref === "dark" ? Moon : pref === "light" ? Sun : Desktop;
   const themeLabel = pref === "system" ? "Theme: System" : pref === "light" ? "Theme: Light" : "Theme: Dark";

@@ -14,6 +14,7 @@ const FIELDS = [
   { key: "location_at_checkin", label: "Location at check-in", type: "choice", options: { off: "Never ask", optional: "Ask (person decides)", required: "Required" } },
   { key: "weekly_off", label: "Weekly off days", type: "days" },
   { key: "holiday_region", label: "Holiday region / office", type: "text" },
+  { key: "late_grace_minutes", label: "Late after shift start (minutes)", type: "number" },
   { key: "approver_ids", label: "Extra approvers (leave, timesheets)", type: "approvers" },
   { key: "timesheet_approval", label: "Weekly timesheet approval", type: "bool" },
   { key: "auto_timer", label: "Auto-start timer on In progress", type: "bool" },

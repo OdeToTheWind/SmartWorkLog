@@ -39,7 +39,7 @@ async def lifespan(_app):
 app = FastAPI(title="Smart WorkLog AI", lifespan=lifespan)
 
 # Extensions register routes on `common.api` and may add middleware to `app`, so load them before mounting.
-for _ext in ("advanced", "projects", "leave_policies", "whatsapp", "analytics", "calendar_import", "sso", "customize", "billing", "seed"):
+for _ext in ("advanced", "projects", "leave_policies", "whatsapp", "analytics", "calendar_import", "sso", "customize", "perks", "shifts", "payroll", "reviews", "partners", "account", "billing", "seed"):
     importlib.import_module(_ext)
 app.include_router(common.api)
 

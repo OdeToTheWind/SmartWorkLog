@@ -26,6 +26,12 @@ import Attendance from "./pages/Attendance";
 import Projects from "./pages/Projects";
 import Analytics from "./pages/Analytics";
 import SsoCallback from "./pages/SsoCallback";
+import Perks from "./pages/Perks";
+import Roster from "./pages/Roster";
+import Payroll from "./pages/Payroll";
+import Reviews from "./pages/Reviews";
+import Partner from "./pages/Partner";
+import AccountDeletion from "./pages/AccountDeletion";
 import Landing from "./pages/public/Landing";
 import Pricing from "./pages/public/Pricing";
 import Legal from "./pages/public/Legal";
@@ -66,6 +72,7 @@ function App() {
               <Route path="/welcome" element={<Landing />} />
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/legal/:doc" element={<Legal />} />
+              <Route path="/account-deletion" element={<AccountDeletion />} />
               <Route path="/demo" element={<DemoStart />} />
               <Route path="/tasks" element={<Protected><Tasks /></Protected>} />
               <Route path="/people" element={<Protected><People /></Protected>} />
@@ -82,6 +89,11 @@ function App() {
               <Route path="/attendance" element={<Protected><Attendance /></Protected>} />
               <Route path="/projects" element={<Protected><Projects /></Protected>} />
               <Route path="/analytics" element={<Protected><Analytics /></Protected>} />
+              <Route path="/perks" element={<Protected><Perks /></Protected>} />
+              <Route path="/roster" element={<Protected><Roster /></Protected>} />
+              <Route path="/payroll" element={<Protected><Payroll /></Protected>} />
+              <Route path="/reviews" element={<Protected><Reviews /></Protected>} />
+              <Route path="/partner" element={<Protected><Partner /></Protected>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </BrowserRouter>

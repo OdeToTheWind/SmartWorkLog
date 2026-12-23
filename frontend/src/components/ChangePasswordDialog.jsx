@@ -9,7 +9,7 @@ import { useAuth } from "../lib/auth";
 import { EyeIcon, EyeSlashIcon, LockKeyIcon } from "@phosphor-icons/react";
 
 export default function ChangePasswordDialog({ open, onOpenChange }) {
-  const { setSession } = useAuth();
+  const { setSession, user } = useAuth();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -45,7 +45,7 @@ export default function ChangePasswordDialog({ open, onOpenChange }) {
     try {
       const { data } = await api.post("/auth/change-password", { current_password: current, new_password: next });
       // The server revokes all older sessions; keep this one signed in with the fresh token.
-      if (data?.token) setSession(data.token);
+      if (data?.token) setSession(data.token, user?.must_change_password ? { ...user, must_change_password: false } : undefined);
       toast.success("Password changed successfully");
       reset();
       onOpenChange(false);

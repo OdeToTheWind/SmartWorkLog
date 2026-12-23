@@ -26,6 +26,8 @@ async def main(argv=None):
     sd.add_argument("--email"); sd.add_argument("--password")
     ad = sub.add_parser("set-addon"); ad.add_argument("company_id"); ad.add_argument("addon", choices=list(ADDONS))
     ad.add_argument("state", choices=["on", "off"])
+    mp = sub.add_parser("make-partner"); mp.add_argument("company_id"); mp.add_argument("--max-clients", type=int)
+    mp.add_argument("--off", action="store_true")
     pc = sub.add_parser("purge-company"); pc.add_argument("company_id"); pc.add_argument("--yes", action="store_true")
     a = p.parse_args(argv)
     db = core.db
@@ -63,6 +65,10 @@ async def main(argv=None):
         op = "$addToSet" if a.state == "on" else "$pull"
         await db.companies.update_one({"id": a.company_id}, {op: {"addons": a.addon}})
         print(f"{company['name']}: {a.addon} add-on {a.state}")
+    elif a.cmd == "make-partner":
+        await db.companies.update_one({"id": a.company_id}, {"$set": {"partner": {"enabled": not a.off, "max_clients": a.max_clients}}})
+        print(f"{company['name']}: white-label partner {'off' if a.off else 'on'}"
+              + ("" if a.off or a.max_clients is None else f", up to {a.max_clients} clients"))
     elif a.cmd == "purge-company":
         if not a.yes:
             raise SystemExit("add --yes to delete every record of this company")

@@ -18,7 +18,12 @@ FEATURES = {
     "data_retention": "Automatic data-retention policy",
     "custom_fields": "Custom fields and report templates",
     "branding": "Your logo, colours, subdomain and branded reports",
+    "perks": "Perks and allowances ledger",
+    "shifts": "Shift rosters",
+    "payroll_export": "Payroll export (Tally, Keka, greytHR)",
+    "reviews": "Goals and review cycles",
 }
+PHASE4 = {"perks", "shifts", "payroll_export", "reviews"}
 # Sold separately on any paid plan (included in Enterprise). A company's `addons` list switches them on.
 ADDONS = {"branding": {"INR": 1999, "USD": 25}}  # per month, per workspace
 
@@ -44,7 +49,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "price": {"INR": 249, "USD": 5}, "self_serve": True,
         "label": "Business", "tagline": "For growing companies up to 250",
         "max_users": 250, "ai_daily": 5000,
-        "features": _BASE | {"teams", "bulk_import", "team_timesheets", "audit_export", "custom_fields"},
+        "features": _BASE | {"teams", "bulk_import", "team_timesheets", "audit_export", "custom_fields"} | PHASE4,
     },
     "enterprise": {
         "ai_monthly_per_person": None,  # roadmap 2.6, scaled by role in worklog/policies.py
@@ -52,7 +57,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "label": "Enterprise", "tagline": "Unlimited seats, compliance controls",
         "max_users": None, "ai_daily": None,
         "features": _BASE | {"teams", "bulk_import", "team_timesheets", "audit_export", "data_retention", "custom_fields",
-                             "branding"},
+                             "branding"} | PHASE4,
     },
 }
 PLAN_ORDER = ["solo", "team", "business", "enterprise"]
@@ -96,6 +101,8 @@ def plan_of(company: Optional[dict]) -> str:
 def has_feature(company: Optional[dict], feature: str) -> bool:
     if feature in PLANS[plan_of(company)]["features"]:
         return True
+    if feature == "branding" and ((company or {}).get("partner") or {}).get("enabled"):
+        return True  # white-label partners (roadmap 4.2) always brand their own workspace
     return feature in ADDONS and feature in ((company or {}).get("addons") or []) and plan_of(company) != "solo"
 
 

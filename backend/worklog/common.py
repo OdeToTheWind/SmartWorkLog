@@ -188,6 +188,11 @@ async def brand_of(company_id: str, with_logo: bool = False) -> Dict[str, Any]:
     """The company's branding for reports and messages (roadmap 3.6); the product's own when not switched on."""
     c = await db.companies.find_one({"id": company_id}, {"_id": 0}) or {}
     b = c.get("branding") or {}
+    own = has_feature(c, "branding") and any(b.get(k) for k in ("app_name", "primary_color", "logo"))
+    if c.get("partner_id") and not own:
+        # a white-label partner's client shows the partner's product (roadmap 4.2)
+        if await db.companies.find_one({"id": c["partner_id"], "partner.enabled": True}, {"_id": 1}):
+            return await brand_of(c["partner_id"], with_logo)
     if not has_feature(c, "branding"):
         return {"enabled": False, "name": c.get("name", ""), "primary_color": None, "logo_url": None, "email_from_name": None}
     out = {"enabled": True, "name": b.get("app_name") or c.get("name", ""), "primary_color": b.get("primary_color"),

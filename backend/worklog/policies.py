@@ -37,6 +37,7 @@ DEFAULT_POLICY: Dict[str, Any] = {
     "timesheet_approval": False,             # 2.4 managers approve weekly timesheets
     "ai_monthly_allowance": None,            # 2.6 None = role default for the plan
     "holiday_region": "all",                 # 2.5 which holidays apply: "all" or a region / office name
+    "late_grace_minutes": 10,                # 4.5 check-in this long after a shift starts still counts as on time
 }
 # Keys a team / person override may set (company-only settings stay in Workspace settings).
 OVERRIDABLE = set(DEFAULT_POLICY)
@@ -70,6 +71,10 @@ def _validate(key: str, value: Any) -> Any:
         if key == "approver_ids":
             assert isinstance(value, list) and len(value) <= 10, "a list of up to 10 user ids"
             return list(dict.fromkeys(value))
+        if key == "late_grace_minutes":
+            v = int(value)
+            assert 0 <= v <= 120, "between 0 and 120"
+            return v
         if key == "holiday_region":
             v = str(value).strip()
             assert 1 <= len(v) <= 60, "1-60 characters"
@@ -173,13 +178,22 @@ async def ai_used_this_month(user_id: str) -> int:
     return int((row or {}).get("count", 0))
 
 
+# async fn(company_id, user_id, n) -> bool: cover n AI requests beyond the allowance (True = covered)
+AI_OVERAGE_HOOKS: list = []
+
+
 async def consume_person_allowance(company_id: str, user_id: str, n: int = 1):
     user = await db.users.find_one({"id": user_id, "company_id": company_id}, {"_id": 0, "password_hash": 0})
     if not user:
         return
     limit = (await effective(user)).get("ai_monthly_allowance")
     used = await ai_used_this_month(user_id)
-    if limit is not None and used + n > limit:
+    over = limit is not None and used + n > limit
+    for hook in AI_OVERAGE_HOOKS if over else ():
+        if await hook(company_id, user_id, n):  # e.g. AI credits from the perks ledger (roadmap 4.1)
+            over = False
+            break
+    if over:
         raise HTTPException(429, f"You have used your monthly AI allowance ({limit} requests). "
                                  "It resets on the 1st; ask HR if you need more.")
     await db.ai_usage_person.update_one({"company_id": company_id, "user_id": user_id, "month": _month()},
@@ -198,6 +212,7 @@ class PolicyIn(BaseModel):
     timesheet_approval: Optional[bool] = None
     ai_monthly_allowance: Optional[int] = None
     holiday_region: Optional[str] = None
+    late_grace_minutes: Optional[int] = None
     clear: List[str] = []   # keys to remove from this override (fall back to the next layer)
 
 

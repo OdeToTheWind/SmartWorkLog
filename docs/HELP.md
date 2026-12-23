@@ -87,3 +87,34 @@ for everyone or per team. Export templates choose the columns of a CSV, includin
 
 ## Branding (owners)
 Workspace → Branding sets your name, colour, logo and subdomain. Available with Enterprise or as an add-on.
+
+## Perks and allowances
+Perks shows your balances (meal card, internet, learning…) and lets you claim against them; attach the receipt when
+your company asks for one. Your manager approves; approved claims go into that month's payroll. HR sets up the perks
+and their monthly amounts, caps and whether unused money carries over.
+
+## Shift roster
+Roster shows your published shifts for the next four weeks. To swap, pick the shift and a colleague: they accept, then
+your manager approves. Managers pick a shift and click cells to fill the week (dashed = draft), then **Publish**, which
+tells everyone. Approved leave days can't be rostered. After the day, each cell shows on time, late or missed, using
+check-ins and the "late after" grace in your rules.
+
+## Goals and reviews
+Add your own goals and update progress as you go. When HR launches a review cycle you write a self-review; your
+manager then writes theirs with your logged hours, tasks, updates and goals beside it, and can ask for an AI draft to
+edit. You see your manager's review only once HR releases the cycle, and then acknowledge it.
+
+## Payroll (HR)
+Payroll shows each person's working days, presence, paid and unpaid leave, loss-of-pay, overtime, shifts and approved
+claims for a month. Upload employee codes once (CSV `email,employee_code`), then download CSV, Keka, greytHR or Tally XML.
+Finalise the month when it's right — exports then stop saying DRAFT; the Super Admin can reopen it.
+
+## Client workspaces (partners)
+HR consultancies on the partner plan see **Clients**: create a workspace for a client (their admin gets a temporary
+password to change at first sign-in), see each client's people and activity, and download usage. Partners can't see
+client data.
+
+## Deleting your account
+History → Delete my account tells HR, who delete your account and data within 30 days. If you can't sign in, see
+`/account-deletion` on your workspace's address.
+

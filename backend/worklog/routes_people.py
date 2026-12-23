@@ -58,6 +58,8 @@ async def admin_update_user(user_id: str, body: AdminUserPatch, u: TokenUser = D
     await validate_org_refs(u.company_id, updates.get("team_id"), updates.get("supervisor_id"))
     if updates.get("active") is True and not target.get("active", True):
         await enforce_seat_limit(u.company_id)
+    if updates.get("active") is False and target.get("active", True):
+        updates["deactivated_at"] = now_iso()  # payroll still counts them for the month they left
     if updates:
         await db.users.update_one({"id": user_id}, {"$set": updates})
         await audit(u.company_id, "user_updated", u.user_id, user_id, None,

@@ -45,10 +45,10 @@ Status: ✅ done in code · 🟡 code ready, needs an owner step · ⏳ not star
 ## Phase 4 — Larger buyers (months 7–12)
 | # | Item | Depends on | Status |
 |---|---|---|---|
-| 4.1 | Perks and allowances ledger | 2.6, 3.1 | ⏳ |
-| 4.2 | White-label edition | 3.6 | ⏳ |
-| 4.3 | Dedicated and on-premise package | 2.0, 0.4 | ⏳ |
-| 4.4 | Payroll export | 2.2, 2.4, 2.5 | ⏳ |
-| 4.5 | Shift rosters | 2.2 | ⏳ |
-| 4.6 | Goals and review cycles | 3.1 | ⏳ |
-| 4.7 | Play Store app | 2.3 | ⏳ |
+| 4.1 | Perks and allowances ledger | 2.6, 3.1 | ✅ Business+: perk types (meal, travel, internet, wellness, learning, AI credits…), monthly accrual with cap and carry-over, claims with receipts approved by the manager, ledger and balances, approved claims flow into payroll; AI credits cover Jarvis use past the plan's allowance |
+| 4.2 | White-label edition | 3.6 | 🟡 Built: partner workspaces (`manage.py make-partner <company> --max-clients N`) create and run client workspaces that inherit their branding, with a usage CSV and no access to client data. **Owner step:** partner contract and pricing (₹2–4 lakh setup + ₹15–25k/mo) |
+| 4.3 | Dedicated and on-premise package | 2.0, 0.4 | 🟡 Built and tested in Docker: `deploy/onprem/` (compose with MongoDB, API, worker, nginx), install / backup / restore / upgrade scripts, single-workspace lock. **Owner step:** finalise the maintenance contract (outline in docs/ONPREM.md) |
+| 4.4 | Payroll export | 2.2, 2.4, 2.5 | 🟡 Built: monthly attendance, paid / unpaid leave, loss-of-pay, overtime, shifts and reimbursements per person; finalise and reopen; CSV, Keka, greytHR and Tally XML. **Owner step:** check each export against a real customer's import template before the first payroll run (docs/PAYROLL.md) |
+| 4.5 | Shift rosters | 2.2 | ✅ Business+: shift templates (overnight too), weekly roster painted by managers, publish with notifications, my shifts, swaps (colleague accepts, manager approves), on-time / late / missed from check-ins in each person's timezone, night shifts counted for payroll |
+| 4.6 | Goals and review cycles | 3.1 | ✅ Business+: personal goals with check-ins; review cycles launched by HR; self and manager reviews with the period's facts beside them, optional AI draft (suggestion only), ratings, release and acknowledgement; no ranking |
+| 4.7 | Play Store app | 2.3 | 🟡 Ready to submit: `android/configure.sh` (address + package id), `android/assetlinks.sh`, in-app and public account deletion, listing and data-safety answers (docs/PLAY_STORE.md). **Owner step:** Play developer account, signing key, screenshots, submission |

@@ -40,6 +40,9 @@ async def register_company(body: RegisterCompanyIn):
     body.admin_email = norm_email(body.admin_email)
     if body.plan not in PLANS:
         raise HTTPException(400, f"Unknown plan; use one of {list(PLANS)}")
+    if os.environ.get("SINGLE_COMPANY", "").lower() == "true" and await db.companies.find_one({}, {"_id": 1}):
+        # dedicated / on-premise install (roadmap 4.3): one workspace, created at install time
+        raise HTTPException(403, "This server hosts a single workspace — ask your administrator for an account")
     if billing_enabled() and not PLANS[body.plan]["self_serve"]:
         raise HTTPException(400, f"{PLANS[body.plan]['label']} is set up with our team — start a Business trial or contact sales.")
     existing = await db.users.find_one(email_query(body.admin_email), {"_id": 0, "id": 1})
@@ -104,7 +107,7 @@ async def change_password(body: ChangePasswordIn, u: TokenUser = Depends(current
     if not verify_password(body.current_password, user["password_hash"]):
         raise HTTPException(401, "Current password is incorrect")
     # Bumping token_version signs out every other session that used the old password.
-    await db.users.update_one({"id": u.user_id}, {"$set": {"password_hash": hash_password(body.new_password)},
+    await db.users.update_one({"id": u.user_id}, {"$set": {"password_hash": hash_password(body.new_password), "must_change_password": False},
                                                   "$inc": {"token_version": 1}})
     await audit(u.company_id, "password_changed", u.user_id, u.user_id, None, None, {"self": True})
     user["token_version"] = int(user.get("token_version", 0)) + 1

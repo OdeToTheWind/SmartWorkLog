@@ -124,6 +124,18 @@ export default function History() {
 
       <Connections />
 
+      <Card data-testid="delete-account-card">
+        <CardHeader><CardTitle className="text-base">Delete my account</CardTitle></CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p className="text-slate-500 dark:text-zinc-400">Your account belongs to your workspace, so HR completes the deletion. They're told at once. <a className="underline" href="/account-deletion">What gets deleted</a></p>
+          <Button variant="outline" size="sm" data-testid="delete-account-btn" onClick={async () => {
+            if (!window.confirm("Ask HR to delete your account and data?")) return;
+            try { await api.post("/account/deletion-request", { reason: "" }); toast.success("Sent — HR has been told"); }
+            catch (e) { toast.error(e?.response?.data?.detail || "Failed"); }
+          }}>Ask to delete</Button>
+        </CardContent>
+      </Card>
+
       <Card data-testid="telegram-card">
         <CardHeader><CardTitle className="text-base">Telegram (MOCKED until bot token is set)</CardTitle></CardHeader>
         <CardContent className="space-y-3">
