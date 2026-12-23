@@ -54,6 +54,16 @@ security = HTTPBearer(auto_error=False)
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 log = logging.getLogger("worklog")
 
+SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
+if SENTRY_DSN:  # optional error tracking: pip install sentry-sdk, set SENTRY_DSN
+    try:
+        import sentry_sdk
+        sentry_sdk.init(dsn=SENTRY_DSN, traces_sample_rate=float(os.environ.get("SENTRY_TRACES_RATE", "0")),
+                        send_default_pii=False, environment=os.environ.get("APP_ENV", "production"))
+        log.info("Sentry error tracking enabled")
+    except ImportError:
+        log.warning("SENTRY_DSN is set but sentry-sdk is not installed")
+
 # ---------- ROLES ----------
 ROLES = ["super_admin", "hr", "supervisor", "developer", "team_member", "employee"]
 ROLE_RANK = {r: i for i, r in enumerate(ROLES)}  # lower index = higher authority
@@ -418,9 +428,28 @@ async def tg_translate_reply(text: str, lang: str) -> str:
 
 
 # ---------- ROUTES: AUTH ----------
+APP_VERSION = os.environ.get("APP_VERSION", "2.0.0")
+_STARTED_AT = time.time()
+
 @api.get("/")
 async def root():
     return {"app": "Smart WorkLog AI", "ok": True}
+
+@api.get("/health")
+async def health():
+    """For uptime monitors (UptimeRobot, Better Stack, Railway health checks): 200 when the database answers, else 503."""
+    checks: Dict[str, Any] = {}
+    try:
+        await asyncio.wait_for(db.command("ping"), timeout=3)
+        checks["database"] = "ok"
+    except Exception:
+        checks["database"] = "down"
+    import storage as _st
+    checks["storage"] = _st.backend() or "not configured"
+    checks["ai"] = "gemini" if GEMINI_API_KEY else "rules"
+    ok = checks["database"] == "ok"
+    body = {"ok": ok, "version": APP_VERSION, "uptime_s": int(time.time() - _STARTED_AT), "checks": checks}
+    return Response(content=json.dumps(body), status_code=200 if ok else 503, media_type="application/json")
 
 @api.post("/auth/register-company")
 async def register_company(body: RegisterCompanyIn):

@@ -1,0 +1,54 @@
+# Development roadmap
+
+Five phases, 29 items, from today's code to an enterprise-ready product in about 12 months (rough estimates for one developer). Source: the *SmartWorkLog: ready to sell?* plan. Work happens on the `magical_works` branch.
+
+Status: ✅ done in code · 🟡 code ready, needs an owner step · ⏳ not started · 👤 owner-only (no code)
+
+## Phase 0 — Make it safe to sell (weeks 0–2)
+| # | Item | Depends on | Status |
+|---|---|---|---|
+| 0.1 | Rotate leaked keys | — | 👤 Checklist in [`SECURITY.md`](./SECURITY.md) |
+| 0.2 | Make the repo private | — | 👤 GitHub → Settings → General → Danger zone → Change visibility |
+| 0.3 | Owner credit and licence | — | ✅ Credit in README / DEPLOYMENT, proprietary [`LICENSE`](./LICENSE) |
+| 0.4 | Own hosting | 0.1 | 🟡 `/api/health`, optional Sentry, backup + restore-drill scripts — see [`docs/OPERATIONS.md`](./docs/OPERATIONS.md); you pick the host and domain |
+
+## Phase 1 — Paid launch (weeks 2–6)
+| # | Item | Depends on | Status |
+|---|---|---|---|
+| 1.1 | Billing | 0.4 | ⏳ |
+| 1.2 | Legal pages | — | ⏳ |
+| 1.3 | Public site | 1.1, 1.2 | ⏳ |
+| 1.4 | Docs cleanup | 0.4 | ⏳ |
+| 1.5 | Setup service kit | — | ⏳ |
+
+## Phase 2 — Core features for first customers (months 2–4)
+| # | Item | Depends on | Status |
+|---|---|---|---|
+| 2.0 | Tidy the backend | 0.4 | ⏳ |
+| 2.1 | Per-team and per-person policies | 2.0 | ⏳ |
+| 2.2 | Work mode and attendance | 2.1 | ⏳ |
+| 2.3 | Offline logging | — | ⏳ |
+| 2.4 | Clients, projects, billable time | 2.1 | ⏳ |
+| 2.5 | Leave policies | 2.1 | ⏳ |
+| 2.6 | Per-person AI allowance | 2.1, 1.1 | ⏳ |
+
+## Phase 3 — Growth and add-ons (months 4–7)
+| # | Item | Depends on | Status |
+|---|---|---|---|
+| 3.1 | Per-person analytics | 2.2, 2.4 | ⏳ |
+| 3.2 | WhatsApp | 2.0 | ⏳ |
+| 3.3 | Calendar import | 2.4 | ⏳ |
+| 3.4 | Single sign-on | 2.0 | ⏳ |
+| 3.5 | Custom fields and report templates | 2.1 | ⏳ |
+| 3.6 | Branding add-on | 1.1 | ⏳ |
+
+## Phase 4 — Larger buyers (months 7–12)
+| # | Item | Depends on | Status |
+|---|---|---|---|
+| 4.1 | Perks and allowances ledger | 2.6, 3.1 | ⏳ |
+| 4.2 | White-label edition | 3.6 | ⏳ |
+| 4.3 | Dedicated and on-premise package | 2.0, 0.4 | ⏳ |
+| 4.4 | Payroll export | 2.2, 2.4, 2.5 | ⏳ |
+| 4.5 | Shift rosters | 2.2 | ⏳ |
+| 4.6 | Goals and review cycles | 3.1 | ⏳ |
+| 4.7 | Play Store app | 2.3 | ⏳ |

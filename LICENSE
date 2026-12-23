@@ -1,0 +1,25 @@
+Smart WorkLog AI — Proprietary Software Licence
+
+Copyright (c) 2026 Bhargavi Badal. All rights reserved.
+
+This software and its source code, documentation, designs and associated files
+(the "Software") are the confidential and proprietary property of Bhargavi Badal
+(the "Owner").
+
+No licence or right to use, copy, modify, merge, publish, distribute, sublicense,
+sell, host for others, or create derivative works of the Software is granted,
+except under a separate written agreement signed by the Owner (for example a
+subscription, white-label, on-premise or reseller agreement). Customers using the
+hosted service do so under its Terms of Service, not under this file.
+
+Viewing the Software in a public repository does not grant any licence.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE OWNER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE,
+EXCEPT AS REQUIRED BY APPLICABLE LAW OR A SIGNED AGREEMENT.
+
+Third-party components keep their own licences (see package.json, yarn.lock and
+backend/requirements.txt).
+
+Licensing enquiries: contact the Owner through the repository.

@@ -488,4 +488,4 @@ If you enable the Jira integration (P1 feature), after deploy:
 
 ## License
 
-Proprietary — Smart WorkLog AI, built and owned by Bhargavi Badal. All rights reserved.
+Proprietary — Smart WorkLog AI, built and owned by Bhargavi Badal. All rights reserved. See [`LICENSE`](./LICENSE).
