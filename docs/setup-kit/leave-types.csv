@@ -1,0 +1,5 @@
+leave_type,days_per_year,carry_forward_max,needs_approval,paid
+Casual leave,12,0,yes,yes
+Sick leave,10,5,yes,yes
+Earned leave,15,30,yes,yes
+Unpaid leave,0,0,yes,no

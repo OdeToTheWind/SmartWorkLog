@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useWorkspace, downloadFile } from "../lib/workspace";
+import BillingPanel from "../components/BillingPanel";
+import { salesHref } from "../lib/site";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -24,8 +26,10 @@ function Meter({ label, used, limit }) {
 
 export default function Workspace() {
   const { user } = useAuth();
-  const { ws, refresh } = useWorkspace();
+  const { ws, billing, refresh } = useWorkspace();
   const [settings, setSettings] = useState(null);
+  const [preselect, setPreselect] = useState(null);
+  const billed = !!billing?.enabled;
   const [saving, setSaving] = useState(false);
   const isOwner = user.role === "super_admin";
 
@@ -36,6 +40,8 @@ export default function Workspace() {
 
   const choosePlan = async (key) => {
     if (!isOwner) return;
+    if (billed && key === "enterprise") { window.location.href = salesHref(); return; }
+    if (billed && key !== "solo") { setPreselect(key); return; }
     try { await api.patch("/workspace/plan", { plan: key }); await refresh(); toast.success(`Switched to ${key}`); }
     catch (e) { toast.error(e?.response?.data?.detail || "Failed"); }
   };
@@ -84,13 +90,17 @@ export default function Workspace() {
                 <ul className="mt-3 space-y-1 text-xs flex-1">
                   {p.features.map((f) => <li key={f} className="flex gap-1.5"><Check size={12} className="text-emerald-600 mt-0.5 flex-shrink-0" />{ws.feature_labels[f] || f}</li>)}
                 </ul>
-                {isOwner && !current && <Button size="sm" variant="outline" className="mt-3" onClick={() => choosePlan(p.key)}>Switch to {p.label}</Button>}
+                {p.price && billed && <div className="text-sm font-semibold mt-2">{p.price.INR ? <>₹{p.price.INR}<span className="text-xs font-normal text-slate-500"> / user / month · ${p.price.USD} abroad</span></> : "Free"}</div>}
+                {!p.price && billed && <div className="text-sm font-semibold mt-2">Custom pricing</div>}
+                {isOwner && !current && <Button size="sm" variant="outline" className="mt-3" onClick={() => choosePlan(p.key)}>{billed ? (p.key === "enterprise" ? "Contact us" : p.key === "solo" ? "Switch to Solo" : `Subscribe to ${p.label}`) : `Switch to ${p.label}`}</Button>}
                 {current && <div className="mt-3 text-xs font-medium text-violet-600">Current plan</div>}
               </div>
             );
           })}
         </div>
       </div>
+
+      <BillingPanel preselect={preselect} onPreselectUsed={() => setPreselect(null)} />
 
       <Card>
         <CardHeader><CardTitle className="text-base">Automation & AI settings</CardTitle></CardHeader>

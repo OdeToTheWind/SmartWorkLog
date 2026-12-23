@@ -1,0 +1,6 @@
+name,email,role,team_name,supervisor_email,timezone,language,telegram_id
+Priya Sharma,priya@client.example,hr,,,Asia/Kolkata,en,
+Arjun Mehta,arjun@client.example,supervisor,Engineering,,Asia/Kolkata,en,
+Kavya Iyer,kavya@client.example,developer,Engineering,arjun@client.example,Asia/Kolkata,en,
+Neha Kapoor,neha@client.example,supervisor,Customer Success,,Asia/Kolkata,hi,
+Vikram Rao,vikram@client.example,employee,Customer Success,neha@client.example,Asia/Kolkata,hi,@vikramrao

@@ -24,7 +24,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 import server as core
-from plans import PLANS, PLAN_ORDER, FEATURES, plan_of, has_feature, settings_of, public_plan
+from plans import PLANS, PLAN_ORDER, FEATURES, plan_of, has_feature, settings_of, public_plan, billing_enabled
 
 api = core.api
 TokenUser = core.TokenUser
@@ -120,6 +120,11 @@ class PlanIn(BaseModel):
 async def change_plan(body: PlanIn, u: TokenUser = Depends(core.require_roles("super_admin"))):
     if body.plan not in PLANS:
         raise HTTPException(400, f"Unknown plan; use one of {PLAN_ORDER}")
+    if billing_enabled() and body.plan != "solo":
+        # Paid plans change only after payment (billing webhooks); Enterprise is set up by the vendor.
+        raise HTTPException(409, "Upgrades go through checkout in Workspace → Billing")
+    if billing_enabled() and ((await core.get_company(u.company_id)).get("billing") or {}).get("status") in ("active", "past_due"):
+        raise HTTPException(409, "Cancel the current subscription before moving to the free Solo plan")
     limit = PLANS[body.plan]["max_users"]
     users = await db.users.count_documents({"company_id": u.company_id, "active": True})
     if limit is not None and users > limit:

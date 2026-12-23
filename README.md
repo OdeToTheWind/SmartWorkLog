@@ -2,7 +2,7 @@
 
 > **AI-powered workforce daily-update and task management system, available as a Website AND an Android APK.**
 
-[![status](https://img.shields.io/badge/status-production-success)]() [![stack](https://img.shields.io/badge/stack-FastAPI%20%2B%20React%20%2B%20MongoDB-2563eb)]() [![ai](https://img.shields.io/badge/AI-Gemini%202.5%20Flash-7c3aed)]() [![pwa](https://img.shields.io/badge/PWA-Android%20Ready-10b981)]()
+[![stack](https://img.shields.io/badge/stack-FastAPI%20%2B%20React%20%2B%20MongoDB-2563eb)]() [![ai](https://img.shields.io/badge/AI-Gemini%202.5%20Flash-7c3aed)]() [![pwa](https://img.shields.io/badge/PWA-Android%20Ready-10b981)]()
 
 ---
 
@@ -32,13 +32,13 @@
 
 ## What it is
 
-Smart WorkLog AI is a **multi-tenant SaaS** that lets distributed teams submit free-text daily updates which **Gemini 2.5 Flash** parses into structured data (mood, summary, blockers, urgency). Managers see real-time dashboards; HR gets weekly PDFs; supervisors get escalation alerts on critical-priority tasks. The same workflows are accessible via:
+Smart WorkLog AI is a **multi-tenant SaaS** that lets distributed teams submit free-text daily updates which **Gemini 2.5 Flash** parses into structured data (mood, summary, blockers, urgency). Managers see real-time dashboards; HR gets weekly PDFs; supervisors get escalation alerts on critical-priority tasks. On top of that sit **Jarvis** (an AI assistant), automatic **work logs and timesheets**, an **autopilot** that spots risks, and **plans from a free solo workspace to Enterprise** with billing. The same workflows are available via:
 
-- **Web app** at `https://task-intelligence-13.emergent.host` (responsive, PWA, light/dark mode)
-- **Android app** — signed APK distributed directly to your team (no Play Store needed)
-- **Telegram bot** — two-way, lets users post updates, create tasks, request leave, query team status from chat
+- **Web app** — responsive, installable PWA, light/dark mode, public landing / pricing / legal pages and a live demo
+- **Android app** — signed APK (TWA wrapper of the web app), distributed directly to teams
+- **Telegram bot** — two-way: post updates, log time, create tasks, request leave, ask Jarvis, approve AI suggestions
 
-It runs entirely on the Emergent stack but is **portable** — see [`MIGRATION.md`](./MIGRATION.md).
+It is plain FastAPI + React + MongoDB and runs on any host — see [`docs/OPERATIONS.md`](./docs/OPERATIONS.md). For users of a workspace, see the [help guide](./docs/HELP.md). Product roadmap: [`ROADMAP.md`](./ROADMAP.md).
 
 ---
 
@@ -46,25 +46,11 @@ It runs entirely on the Emergent stack but is **portable** — see [`MIGRATION.m
 
 ### 1) The Website (Primary)
 
-Open the URL in any modern browser:
-- Live: https://task-intelligence-13.emergent.host
-- Preview / dev: https://task-intelligence-13.preview.emergentagent.com
-
-Default seeded credentials (change on first login):
-- **Super Admin** — `admin@acme.com` / `<password>`
-- **HR Manager** — `hr@example.com` / `<password>`
+Open your deployment's URL (for example `https://app.your-domain.com`) in any modern browser. New organisations sign up from the landing page (`/`) or try the sample workspace at `/demo`. There are **no default accounts**: the first person to register a company becomes its Super Admin.
 
 ### 2) The Android App (Internal Distribution)
 
-Smart WorkLog is also packaged as a **signed Android APK** (`/app/android/app-release-signed.apk`). You distribute it **directly to your team** (not via Google Play) using:
-
-- Direct download link (Google Drive, Dropbox, your file server)
-- WhatsApp / Slack / email attachment
-- QR code
-
-Team members install by tapping the APK, allowing "Install from this source" once, and the app icon appears on their home screen with the same look + feel as a Play Store app. Updates are pushed by sending a new APK with a higher `appVersionCode`. The build kit (`/app/android/`) and one-command build script (`./build.sh`) are in this repo. **For pure web/UI changes you don't need to rebuild** — the APK is a TWA wrapper that loads the live URL.
-
-Full APK build + distribution guide: [`PLAYSTORE_UPLOAD.md`](./PLAYSTORE_UPLOAD.md) (the Play-Store section is optional — feel free to ignore it and stay on direct distribution).
+Smart WorkLog is also packaged as a **signed Android APK** (a TWA wrapper that loads the web app). Distribute it directly to your team (download link, WhatsApp / Slack / email, QR code); installers allow "Install from this source" once. **Web/UI changes need no rebuild.** Build kit: `android/` and `./build.sh`; guide: [`PLAYSTORE_UPLOAD.md`](./PLAYSTORE_UPLOAD.md).
 
 ---
 
@@ -86,7 +72,7 @@ Full APK build + distribution guide: [`PLAYSTORE_UPLOAD.md`](./PLAYSTORE_UPLOAD.
 - Personal / Team / Recurring task types
 - Priority escalation flow — must give a reason + "sacrifice" when bumping a task to *critical*
 - Three views: **Table**, **Kanban**, **Grid**
-- Attachments via Emergent object storage (10 MB each)
+- Attachments (images / PDF, 5 MB each) in your S3-compatible bucket or local storage
 
 ### People & Teams
 - **Self-service password change** (lock icon in sidebar) — required current password, strength meter
@@ -145,14 +131,14 @@ All AI features follow one rule: **AI suggests, a human confirms.** Anything tha
                        ┌──────────────────────────────────────┬───────────┼───────────┬─────────────────┐
                        ▼                                      ▼           ▼           ▼                 ▼
                 ┌───────────┐                          ┌─────────────┐  ┌───────┐ ┌──────────┐   ┌─────────────┐
-                │ MongoDB    │                          │ Gemini 2.5  │  │ Telegram │ │ Make.com │   │ Emergent S3 │
+                │ MongoDB    │                          │ Gemini 2.5  │  │ Telegram │ │ Make.com │   │ S3 / R2 / … │
                 │ (multi-    │                          │ Flash       │  │ Bot API │ │ Webhooks │   │ (object     │
                 │  tenant)   │                          │ (Google)    │  │         │ │          │   │  storage)   │
                 └───────────┘                          └─────────────┘  └───────┘ └──────────┘   └─────────────┘
 ```
 
 - **Multi-tenancy**: every collection has a `company_id` field; all queries automatically filter by the JWT's company_id claim
-- **AI**: direct `google-genai` SDK call to Google's Gemini 2.5 Flash with the user's `GEMINI_API_KEY` (NOT the Emergent LLM key — explicit user requirement)
+- **AI**: direct `google-genai` SDK call to Google's Gemini 2.5 Flash with the user's `GEMINI_API_KEY`
 - **Object storage**: pluggable (`backend/storage.py`) — any S3-compatible bucket (`STORAGE_BACKEND=s3`: AWS S3, Cloudflare R2, Backblaze B2, MinIO), a local folder (`STORAGE_BACKEND=local`) or Emergent's managed storage (`EMERGENT_LLM_KEY`)
 
 ---
@@ -172,7 +158,7 @@ All AI features follow one rule: **AI suggests, a human confirms.** Anything tha
 | File storage | S3-compatible bucket, local disk, or Emergent (`backend/storage.py`) |
 | PDF          | ReportLab                                                    |
 | Android      | Bubblewrap (TWA wrapper around the PWA)                      |
-| Hosting      | Emergent platform (managed supervisord + nginx)              |
+| Hosting      | Any: Vercel + Railway, a VPS, Docker, or Emergent             |
 
 ---
 
@@ -282,7 +268,7 @@ Full API documentation with request/response examples lives in the codebase at `
 
 ## AI behaviour
 
-**Model**: `gemini-2.5-flash` via `google-genai` SDK (direct Google API, not Emergent LLM key).
+**Model**: `gemini-2.5-flash` via `google-genai` SDK (direct Google API).
 
 What the AI does:
 1. **Parse daily updates** — extracts mood score, one-line summary, blocker mentions
@@ -404,7 +390,7 @@ Detailed guide: [`PLAYSTORE_UPLOAD.md`](./PLAYSTORE_UPLOAD.md) (the Play Store-s
 
 ### Backend
 ```bash
-cd /app/backend
+cd backend
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env         # then fill in (JWT_SECRET: openssl rand -hex 32)
@@ -413,13 +399,13 @@ uvicorn server:app --reload --host 0.0.0.0 --port 8001
 
 ### Frontend
 ```bash
-cd /app/frontend
+cd frontend
 yarn install
 cp .env.example .env   # REACT_APP_BACKEND_URL=http://localhost:8001
 yarn start
 ```
 
-On Emergent the supervisor restarts both automatically on file change. On your own machine, hot-reload is enabled for both.
+Hot-reload is enabled for both.
 
 ### Tests
 ```bash
@@ -474,7 +460,12 @@ ETA: **~1–2 hours**, including DNS propagation.
 | ---------------------------------------------- | ------------------------------------------------------------------------ |
 | [`KEYS_AND_ENV.md`](./KEYS_AND_ENV.md)         | Every secret + where to obtain it, in one private file (do not commit)   |
 | [`ENV_REFERENCE.md`](./ENV_REFERENCE.md)       | Per-variable reference + key rotation guide                              |
-| [`DEPLOYMENT.md`](./DEPLOYMENT.md)             | Emergent-specific deployment notes + preview/production split            |
+| [`DEPLOYMENT.md`](./DEPLOYMENT.md)             | Legacy: deploying on Emergent (only if you stay there)                   |
+| [`docs/OPERATIONS.md`](./docs/OPERATIONS.md)   | Own hosting checklist: health checks, error tracking, backups            |
+| [`docs/BILLING.md`](./docs/BILLING.md)         | Razorpay / Stripe setup, trials, read-only lock                          |
+| [`docs/HELP.md`](./docs/HELP.md)               | Customer help guide (for people using a workspace)                       |
+| [`docs/setup-kit/`](./docs/setup-kit/README.md) | One-day onboarding checklist + CSV templates                            |
+| [`ROADMAP.md`](./ROADMAP.md)                   | 29-item development roadmap and status                                   |
 | [`MIGRATION.md`](./MIGRATION.md)               | Step-by-step Emergent → self-hosted VPS playbook (Pattern C)             |
 | [`VERCEL_DEPLOYMENT.md`](./VERCEL_DEPLOYMENT.md) | Step-by-step Vercel + Railway deployment + full Emergent removal       |
 | [`PLAYSTORE_UPLOAD.md`](./PLAYSTORE_UPLOAD.md) | Android APK build kit + optional Play Store internal-testing walkthrough |

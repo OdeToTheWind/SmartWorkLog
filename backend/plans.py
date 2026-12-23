@@ -3,6 +3,7 @@
 No billing is wired in: the plan is a workspace setting that a Super Admin changes
 (hook a billing provider's webhook to PATCH /api/workspace/plan when you add payments).
 """
+import os
 from typing import Optional, Dict, Any
 
 FEATURES = {
@@ -21,21 +22,25 @@ _BASE = {"jarvis", "worklog", "timesheet_export", "autopilot"}
 
 PLANS: Dict[str, Dict[str, Any]] = {
     "solo": {
+        "price": {"INR": 0, "USD": 0}, "self_serve": True,
         "label": "Solo", "tagline": "For freelancers & solopreneurs",
         "max_users": 1, "ai_daily": 150,
         "features": set(_BASE),
     },
     "team": {
+        "price": {"INR": 149, "USD": 3}, "self_serve": True,
         "label": "Team", "tagline": "For small teams up to 25",
         "max_users": 25, "ai_daily": 1000,
         "features": _BASE | {"teams", "bulk_import", "team_timesheets"},
     },
     "business": {
+        "price": {"INR": 249, "USD": 5}, "self_serve": True,
         "label": "Business", "tagline": "For growing companies up to 250",
         "max_users": 250, "ai_daily": 5000,
         "features": _BASE | {"teams", "bulk_import", "team_timesheets", "audit_export"},
     },
     "enterprise": {
+        "price": None, "self_serve": False,
         "label": "Enterprise", "tagline": "Unlimited seats, compliance controls",
         "max_users": None, "ai_daily": None,
         "features": _BASE | {"teams", "bulk_import", "team_timesheets", "audit_export", "data_retention"},
@@ -51,6 +56,27 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "overload_hours_week": 50,
     "retention_days": None,       # enterprise only; None = keep forever
 }
+
+
+# Per user per month, starting prices from the sales plan. Yearly billing = 10 months (2 months free).
+YEARLY_MONTHS = 10
+TRIAL_DAYS = int(os.environ.get("TRIAL_DAYS", "14"))
+
+
+def billing_enabled() -> bool:
+    """Billing (trials, payments, read-only lock) is enforced only when a payment provider is configured;
+    without one — self-hosted, on-premise, or before launch — plans are changed by hand."""
+    return bool(os.environ.get("RAZORPAY_KEY_ID") and os.environ.get("RAZORPAY_KEY_SECRET")) \
+        or bool(os.environ.get("STRIPE_SECRET_KEY"))
+
+
+def seat_limit(company: Optional[dict]) -> Optional[int]:
+    """The plan's seat cap, further limited by the seats bought on a paid subscription."""
+    limit = PLANS[plan_of(company)]["max_users"]
+    b = (company or {}).get("billing") or {}
+    if (b.get("status") in ("active", "past_due") or b.get("override_until")) and b.get("seats"):
+        limit = b["seats"] if limit is None else min(limit, b["seats"])
+    return limit
 
 
 def plan_of(company: Optional[dict]) -> str:
@@ -69,4 +95,4 @@ def settings_of(company: Optional[dict]) -> Dict[str, Any]:
 def public_plan(key: str) -> Dict[str, Any]:
     p = PLANS[key]
     return {"key": key, "label": p["label"], "tagline": p["tagline"], "max_users": p["max_users"],
-            "ai_daily": p["ai_daily"], "features": [f for f in FEATURES if f in p["features"]]}
+            "ai_daily": p["ai_daily"], "price": p["price"], "self_serve": p["self_serve"], "features": [f for f in FEATURES if f in p["features"]]}

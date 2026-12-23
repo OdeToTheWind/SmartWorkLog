@@ -1,5 +1,6 @@
-import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
+import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -15,8 +16,13 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [adminName, setAdminName] = useState("");
-  const [plan, setPlan] = useState("team");
+  const [params] = useSearchParams();
+  const [plan, setPlan] = useState(["solo", "team", "business", "enterprise"].includes(params.get("plan")) ? params.get("plan") : "team");
   const [loading, setLoading] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [catalog, setCatalog] = useState(null);
+  useEffect(() => { api.get("/public/plans").then((r) => setCatalog(r.data)).catch(() => {}); }, []);
+  const billed = !!catalog?.billing_enabled;
 
   const doLogin = async (e) => {
     e.preventDefault();
@@ -34,7 +40,8 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     try {
-      await registerCompany({ company_name: companyName, admin_name: adminName, admin_email: email, admin_password: password, plan });
+      if (!agreed) { toast.error("Please accept the Terms and Privacy Policy"); setLoading(false); return; }
+      await registerCompany({ company_name: companyName, admin_name: adminName, admin_email: email, admin_password: password, plan, accepted_terms: true });
       toast.success("Company created! You're signed in as Super Admin.");
       nav("/");
     } catch (e) {
@@ -58,7 +65,7 @@ export default function Login() {
           <p className="text-slate-500 dark:text-zinc-400 mt-2 text-sm">Sign in to your account or create a new company.</p>
         </div>
 
-        <Tabs defaultValue="login" className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-6">
+        <Tabs defaultValue={params.get("tab") === "register" ? "register" : "login"} className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-6">
           <TabsList className="grid grid-cols-2 mb-6">
             <TabsTrigger value="login" data-testid="tab-login">Sign in</TabsTrigger>
             <TabsTrigger value="register" data-testid="tab-register">New company</TabsTrigger>
@@ -89,13 +96,14 @@ export default function Login() {
               <div>
                 <Label>Plan</Label>
                 <div className="grid grid-cols-2 gap-2 mt-1" data-testid="register-plan">
-                  {[["solo", "Solo", "Just me"], ["team", "Team", "Up to 25"], ["business", "Business", "Up to 250"], ["enterprise", "Enterprise", "Unlimited"]].map(([k, label, sub]) => (
+                  {[["solo", "Solo", "Just me · free"], ["team", "Team", "Up to 25"], ["business", "Business", "Up to 250"], ["enterprise", "Enterprise", "Unlimited"]].filter(([k]) => !(billed && k === "enterprise")).map(([k, label, sub]) => (
                     <button type="button" key={k} onClick={() => setPlan(k)} data-testid={`register-plan-${k}`}
                       className={`text-left rounded-md border px-3 py-2 text-sm ${plan === k ? "border-violet-500 ring-2 ring-violet-200 dark:ring-violet-900" : "border-slate-200 dark:border-zinc-700"}`}>
                       <div className="font-medium">{label}</div><div className="text-xs text-slate-500 dark:text-zinc-400">{sub}</div>
                     </button>
                   ))}
                 </div>
+                {billed && plan !== "solo" && <div className="text-xs text-violet-700 dark:text-violet-300 mt-1">{catalog.trial_days}-day free trial · no card needed</div>}
               </div>
               <div>
                 <Label htmlFor="adminName">Your name</Label>
@@ -109,12 +117,22 @@ export default function Login() {
                 <Label htmlFor="rpassword">Password</Label>
                 <Input id="rpassword" data-testid="register-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
               </div>
+              <label className="flex items-start gap-2 text-xs text-slate-600 dark:text-zinc-400">
+                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" data-testid="register-agree" />
+                <span>I agree to the <Link to="/legal/terms" target="_blank" className="underline">Terms</Link>, <Link to="/legal/privacy" target="_blank" className="underline">Privacy Policy</Link> and <Link to="/legal/dpa" target="_blank" className="underline">Data Processing Agreement</Link> on behalf of my organisation.</span>
+              </label>
               <Button type="submit" disabled={loading} className="w-full" data-testid="register-submit">
                 {loading ? "Creating..." : "Create company & sign in"}
               </Button>
             </form>
           </TabsContent>
         </Tabs>
+        <div className="text-center text-xs text-slate-500 dark:text-zinc-400 mt-4 space-x-3">
+          <Link to="/welcome" className="underline">About</Link>
+          <Link to="/pricing" className="underline">Pricing</Link>
+          {catalog?.demo_enabled && <Link to="/demo" className="underline">Try the demo</Link>}
+          <Link to="/legal/privacy" className="underline">Privacy</Link>
+        </div>
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone, timedelta, date
 from pathlib import Path
 from contextlib import asynccontextmanager
-from plans import PLANS, DEFAULT_SETTINGS, plan_of, has_feature
+from plans import PLANS, DEFAULT_SETTINGS, plan_of, has_feature, seat_limit, billing_enabled
 import os, re, uuid, logging, bcrypt, jwt, json, asyncio, io, requests, hmac, hashlib, time
 
 ROOT_DIR = Path(__file__).parent
@@ -109,6 +109,7 @@ class RegisterCompanyIn(BaseModel):
     admin_email: EmailStr
     admin_password: str
     plan: str = "team"  # solo | team | business | enterprise
+    accepted_terms: bool = False
 
 class LoginIn(BaseModel):
     email: EmailStr
@@ -230,6 +231,8 @@ def require_roles(*roles: str):
 # ---------- EXTENSION HOOKS (filled by advanced.py) ----------
 # async fn(task_before: dict, updates: dict, actor: TokenUser) — called after a task is updated
 TASK_UPDATE_HOOKS: List[Any] = []
+# async fn() — run once at startup (indexes for extension modules)
+STARTUP_HOOKS: List[Any] = []
 # async fn(user_doc: dict, text: str) -> Optional[str] — first non-None reply wins
 TELEGRAM_COMMAND_HOOKS: List[Any] = []
 # (async job, APScheduler CronTrigger kwargs, job id) — added to the scheduler when SCHEDULER_ENABLED
@@ -240,11 +243,14 @@ async def get_company(company_id: str) -> dict:
 
 async def enforce_seat_limit(company_id: str, adding: int = 1):
     company = await get_company(company_id)
-    limit = PLANS[plan_of(company)]["max_users"]
+    limit = seat_limit(company)
     if limit is None:
         return
     active = await db.users.count_documents({"company_id": company_id, "active": True})
     if active + adding > limit:
+        bought = (company.get("billing") or {}).get("seats")
+        if bought and limit == bought:
+            raise HTTPException(402, f"Your subscription covers {limit} seat(s). Add seats in Workspace → Billing to invite more people.")
         raise HTTPException(402, f"Your {PLANS[plan_of(company)]['label']} plan allows {limit} user(s). Upgrade the plan to add more people.")
 
 def require_feature(feature: str):
@@ -459,6 +465,8 @@ async def register_company(body: RegisterCompanyIn):
     body.admin_email = norm_email(body.admin_email)
     if body.plan not in PLANS:
         raise HTTPException(400, f"Unknown plan; use one of {list(PLANS)}")
+    if billing_enabled() and not PLANS[body.plan]["self_serve"]:
+        raise HTTPException(400, f"{PLANS[body.plan]['label']} is set up with our team — start a Business trial or contact sales.")
     existing = await db.users.find_one(email_query(body.admin_email), {"_id": 0, "id": 1})
     if existing:
         raise HTTPException(400, "Email already exists")
@@ -468,6 +476,7 @@ async def register_company(body: RegisterCompanyIn):
         "id": company_id, "name": body.company_name, "created_at": now_iso(),
         "working_days": ["mon","tue","wed","thu","fri"], "retention_months": 12,
         "plan": body.plan, "settings": dict(DEFAULT_SETTINGS),
+        "terms_accepted_at": now_iso() if body.accepted_terms else None,
     })
     user = {
         "id": user_id, "company_id": company_id, "name": body.admin_name, "email": body.admin_email,
@@ -2118,6 +2127,8 @@ async def _ensure_indexes():
 
 async def _startup():
     await _ensure_indexes()
+    for hook in STARTUP_HOOKS:
+        await hook()
     await asyncio.to_thread(init_storage)
     if not MAKE_WEBHOOK_SECRET:
         log.warning("MAKE_WEBHOOK_SECRET not set — /api/cron/* endpoints are disabled")
@@ -2178,6 +2189,8 @@ async def download_apk():
 # Workspace plans, work-logging, Jarvis and the Ultron autopilot — registers its routes on `api`, so load it first.
 import importlib  # noqa: E402
 importlib.import_module("advanced")
+importlib.import_module("billing")
+importlib.import_module("seed")
 app.include_router(api)
 # Auth uses Bearer tokens (not cookies), so credentials are never needed cross-origin.
 _cors_origins = [o.strip() for o in os.environ.get('CORS_ORIGINS', '*').split(',') if o.strip()]

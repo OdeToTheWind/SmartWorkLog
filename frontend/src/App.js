@@ -6,6 +6,7 @@ import { ThemeProvider } from "./lib/theme";
 import { WorkspaceProvider } from "./lib/workspace";
 import Layout from "./components/Layout";
 import CriticalBanner from "./components/CriticalBanner";
+import BillingBanner from "./components/BillingBanner";
 import InstallPwaBanner from "./components/InstallPwaBanner";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
@@ -21,6 +22,10 @@ import Jarvis from "./pages/Jarvis";
 import WorkLog from "./pages/WorkLog";
 import Autopilot from "./pages/Autopilot";
 import Workspace from "./pages/Workspace";
+import Landing from "./pages/public/Landing";
+import Pricing from "./pages/public/Pricing";
+import Legal from "./pages/public/Legal";
+import DemoStart from "./pages/public/DemoStart";
 import { Toaster } from "./components/ui/sonner";
 import "@/App.css";
 
@@ -29,11 +34,17 @@ const Protected = ({ children }) => {
   if (!user) return <Navigate to="/login" replace />;
   return (
     <Layout>
+      <BillingBanner />
       <CriticalBanner user={user} />
       {children}
       <InstallPwaBanner />
     </Layout>
   );
+};
+
+const Home = () => {
+  const { user } = useAuth();
+  return user ? <Protected><Dashboard /></Protected> : <Landing />;
 };
 
 function App() {
@@ -46,7 +57,11 @@ function App() {
             <Toaster position="top-right" richColors />
             <Routes>
               <Route path="/login" element={<Login />} />
-              <Route path="/" element={<Protected><Dashboard /></Protected>} />
+              <Route path="/" element={<Home />} />
+              <Route path="/welcome" element={<Landing />} />
+              <Route path="/pricing" element={<Pricing />} />
+              <Route path="/legal/:doc" element={<Legal />} />
+              <Route path="/demo" element={<DemoStart />} />
               <Route path="/tasks" element={<Protected><Tasks /></Protected>} />
               <Route path="/people" element={<Protected><People /></Protected>} />
               <Route path="/notifications" element={<Protected><Notifications /></Protected>} />

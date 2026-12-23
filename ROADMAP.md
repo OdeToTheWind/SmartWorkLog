@@ -15,11 +15,11 @@ Status: ✅ done in code · 🟡 code ready, needs an owner step · ⏳ not star
 ## Phase 1 — Paid launch (weeks 2–6)
 | # | Item | Depends on | Status |
 |---|---|---|---|
-| 1.1 | Billing | 0.4 | ⏳ |
-| 1.2 | Legal pages | — | ⏳ |
-| 1.3 | Public site | 1.1, 1.2 | ⏳ |
-| 1.4 | Docs cleanup | 0.4 | ⏳ |
-| 1.5 | Setup service kit | — | ⏳ |
+| 1.1 | Billing | 0.4 | 🟡 Razorpay + Stripe subscriptions, signed webhooks, free trial, seat caps, read-only lock, GST details, invoices — [`docs/BILLING.md`](./docs/BILLING.md); you create the provider accounts and plans |
+| 1.2 | Legal pages | — | 🟡 Terms, Privacy (DPDP), DPA, Employee Data Notice, Refunds at `/legal/*`; consent at sign-up — needs your details in `frontend/.env` and a lawyer's review |
+| 1.3 | Public site | 1.1, 1.2 | 🟡 Landing, pricing, free-trial sign-up, one-click demo workspace (sample data, auto-deleted); the 2-minute video is yours to record (`REACT_APP_DEMO_VIDEO_URL`) |
+| 1.4 | Docs cleanup | 0.4 | ✅ [`docs/HELP.md`](./docs/HELP.md); README without production badge, seeded accounts or Emergent-only steps |
+| 1.5 | Setup service kit | — | ✅ [`docs/setup-kit/`](./docs/setup-kit/README.md): one-day checklist, CSV templates, hand-over note; `manage.py` for trials and plans |
 
 ## Phase 2 — Core features for first customers (months 2–4)
 | # | Item | Depends on | Status |

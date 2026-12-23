@@ -9,12 +9,14 @@ export const WorkspaceProvider = ({ children }) => {
   const { user } = useAuth();
   const [ws, setWs] = useState(null);
   const [pending, setPending] = useState(0);
+  const [billing, setBilling] = useState(null);
 
   const refresh = useCallback(async () => {
     if (!user) { setWs(null); return; }
     try {
-      const { data } = await api.get("/workspace");
-      setWs(data);
+      const [w, b] = await Promise.all([api.get("/workspace"), api.get("/billing").catch(() => ({ data: null }))]);
+      setWs(w.data);
+      setBilling(b.data);
     } catch {}
   }, [user]);
 
@@ -37,13 +39,13 @@ export const WorkspaceProvider = ({ children }) => {
   const plan = ws?.plan?.key || "team";
 
   return (
-    <WsCtx.Provider value={{ ws, refresh, has, plan, pending, refreshPending }}>
+    <WsCtx.Provider value={{ ws, billing, refresh, has, plan, pending, refreshPending }}>
       {children}
     </WsCtx.Provider>
   );
 };
 
-export const useWorkspace = () => useContext(WsCtx) || { ws: null, has: () => false, plan: "team", pending: 0, refresh: () => {}, refreshPending: () => {} };
+export const useWorkspace = () => useContext(WsCtx) || { ws: null, billing: null, has: () => false, plan: "team", pending: 0, refresh: () => {}, refreshPending: () => {} };
 
 /** Download a CSV (or any file) from an authenticated endpoint. */
 export async function downloadFile(path, params, filename) {
