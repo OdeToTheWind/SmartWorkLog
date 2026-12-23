@@ -25,6 +25,7 @@ export default function CheckInWidget() {
   const load = useCallback(async () => {
     try {
       const { data } = await api.get("/attendance/me", { params: { start: new Date().toISOString().slice(0, 10) } });
+      if (!data?.policy) { setState(null); return; }
       setState(data);
       setMode((m) => m || data.policy.work_modes[0]);
       if (data.policy.location_at_checkin === "required") setShare(true);

@@ -63,3 +63,27 @@ The Leave page shows what you have left of each leave type and the next holidays
 
 ## Team and person rules (HR)
 **Workspace → Team & person policies**: change working hours, allowed work modes, location rule, weekly off days, holiday region, extra approvers and the monthly AI allowance for one team or one person. Empty fields follow the next level up.
+
+## Analytics
+Analytics shows your own last 8 weeks: hours logged and billable, time checked in, tasks finished, blockers and mood,
+and where your time went by project, priority and work mode. Managers and HR can open their own people's analytics;
+each view is recorded in the audit log. Nobody is ever ranked against anyone else. "Show table" gives the numbers.
+
+## WhatsApp
+History → WhatsApp → Link WhatsApp, then send the code shown from your phone. After that, message your daily update
+or use `/tasks`, `/log 2h website`, `/in office`, `/out`. Approvers can use `/requests`, `/ok <code>` and `/no <code> reason`.
+
+## Calendar
+Connect your calendar under History → Calendar with its secret iCal link (Google: Settings → your calendar →
+*Secret address in iCal format*; Outlook: Settings → Calendar → Shared calendars → Publish). Then on Work Log,
+"From connected calendar" (or upload an .ics file) lists last week's meetings — tick the ones to log.
+
+## Signing in with Google or Microsoft
+If your company uses single sign-on, type your work email and press "Continue with Google / Microsoft".
+
+## Custom fields, question templates and exports (HR)
+Workspace → Custom fields adds fields to tasks, daily updates, time entries or people. Daily-update questions can be set
+for everyone or per team. Export templates choose the columns of a CSV, including custom fields.
+
+## Branding (owners)
+Workspace → Branding sets your name, colour, logo and subdomain. Available with Enterprise or as an add-on.

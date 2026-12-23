@@ -46,6 +46,7 @@ async def submit_daily_update(body: DailyUpdateIn, u: TokenUser = Depends(curren
     doc = {
         "id": gen_id(), "company_id": u.company_id, "user_id": u.user_id, "date": today,
         "raw_message": body.raw_message,
+        "answers": {str(k)[:40]: str(v)[:2000] for k, v in list(body.answers.items())[:10]},
         "completed_task_ids": body.completed_task_ids, "in_progress_task_ids": body.in_progress_task_ids,
         "blocker_text": body.blocker_text, "mood_score": body.mood_score or ai["mood_score"],
         "urgency": ai["urgency"], "ai_summary": ai["summary"], "ai_reply": ai["ai_reply"],

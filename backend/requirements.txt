@@ -30,3 +30,5 @@ apscheduler>=3.10.0
 google-genai>=2.0.1
 mongomock-motor>=0.0.29  # in-process test DB for backend/tests
 sentry-sdk[fastapi]>=2.0.0
+icalendar>=5,<7
+recurring-ical-events>=2.2,<4

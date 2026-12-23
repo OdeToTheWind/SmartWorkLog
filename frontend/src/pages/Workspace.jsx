@@ -4,6 +4,7 @@ import { useAuth } from "../lib/auth";
 import { useWorkspace, downloadFile } from "../lib/workspace";
 import BillingPanel from "../components/BillingPanel";
 import PolicyEditor from "../components/PolicyEditor";
+import { BrandingSettings, CustomizeSettings, SsoSettings } from "../components/AdminSettings";
 import { salesHref } from "../lib/site";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -133,6 +134,9 @@ export default function Workspace() {
         </CardContent>
       </Card>
       {ws?.company?.plan !== "solo" && <PolicyEditor />}
+      <CustomizeSettings />
+      {isOwner && ws?.company?.plan !== "solo" && <SsoSettings />}
+      {isOwner && ws?.company?.plan !== "solo" && <BrandingSettings />}
     </div>
   );
 }

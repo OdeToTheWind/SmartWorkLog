@@ -35,12 +35,12 @@ Status: ✅ done in code · 🟡 code ready, needs an owner step · ⏳ not star
 ## Phase 3 — Growth and add-ons (months 4–7)
 | # | Item | Depends on | Status |
 |---|---|---|---|
-| 3.1 | Per-person analytics | 2.2, 2.4 | ⏳ |
-| 3.2 | WhatsApp | 2.0 | ⏳ |
-| 3.3 | Calendar import | 2.4 | ⏳ |
-| 3.4 | Single sign-on | 2.0 | ⏳ |
-| 3.5 | Custom fields and report templates | 2.1 | ⏳ |
-| 3.6 | Branding add-on | 1.1 | ⏳ |
+| 3.1 | Per-person analytics | 2.2, 2.4 | ✅ Analytics page: hours, billable, check-in time, tasks, blockers, mood per week; time by project / priority / work mode; neutral notes; table view. Self, HR, or the person's approver only (audited); never ranked |
+| 3.2 | WhatsApp | 2.0 | 🟡 Built: Meta Cloud API webhook (signed, deduplicated), number linking by code, same commands as Telegram plus `/requests`, `/ok`, `/no`, `/in`, `/out`. **Owner step:** WhatsApp Business account + number, then the 4 env vars (docs/WHATSAPP.md) |
+| 3.3 | Calendar import | 2.4 | ✅ Google / Outlook secret ICS link or an .ics upload; recurring meetings expanded; tick meetings → time entries (with project), never logged twice |
+| 3.4 | Single sign-on | 2.0 | 🟡 Built: Google Workspace and Microsoft Entra ID (OIDC + PKCE), per-company domain / tenant, optional "require SSO" (Super Admins keep password). **Owner step:** create the two OAuth apps and set their keys (docs/SSO.md) |
+| 3.5 | Custom fields and report templates | 2.1 | ✅ Business+: up to 30 fields each on tasks, daily updates, time entries, people (text, number, date, yes/no, pick-list); daily-update question templates per team; CSV export templates with any columns incl. custom fields |
+| 3.6 | Branding add-on | 1.1 | ✅ Enterprise, or add-on on Team / Business (`manage.py set-addon <company> branding on`): name, colour, logo, subdomain or own domain, branded sign-in page, weekly PDF and Make.com email payloads. **Owner step for subdomains:** wildcard DNS + `BRAND_ROOT_DOMAIN` (docs/BRANDING.md) |
 
 ## Phase 4 — Larger buyers (months 7–12)
 | # | Item | Depends on | Status |

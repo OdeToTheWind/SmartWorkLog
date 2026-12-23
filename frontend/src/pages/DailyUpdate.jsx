@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { sendOrQueue } from "../lib/offline";
 import { Button } from "../components/ui/button";
@@ -16,16 +17,23 @@ export default function DailyUpdate() {
   const [blocker, setBlocker] = useState("");
   const [busy, setBusy] = useState(false);
   const [aiReply, setAiReply] = useState("");
+  // The company's daily-update questions (roadmap 3.5); free text when there are none
+  const [tpl, setTpl] = useState(null);
+  const [answers, setAnswers] = useState({});
+  useEffect(() => { api.get("/report-templates/mine").then(({ data }) => setTpl(data.template)).catch(() => {}); }, []);
 
   const submit = async () => {
-    if (text.trim().length < 5) { toast.error("Tell us more about your day"); return; }
+    const missing = tpl?.questions.find((q) => q.required && !(answers[q.key] || "").trim());
+    if (missing) { toast.error(`Please answer: ${missing.label}`); return; }
+    const message = tpl ? [...tpl.questions.filter((q) => (answers[q.key] || "").trim()).map((q) => `${q.label}\n${answers[q.key].trim()}`), text.trim()].filter(Boolean).join("\n\n") : text;
+    if (message.trim().length < 5) { toast.error("Tell us more about your day"); return; }
     setBusy(true);
     try {
-      const res = await sendOrQueue("update", { raw_message: text, mood_score: mood, blocker_text: blocker || null,
-                                               date: new Date().toISOString().slice(0, 10) });
+      const res = await sendOrQueue("update", { raw_message: message, mood_score: mood, blocker_text: blocker || null,
+                                               answers: tpl ? answers : {}, date: new Date().toISOString().slice(0, 10) });
       if (res.queued) toast.success("You're offline — saved on this device, it will be sent when you're back online");
       else { setAiReply(res.data.ai_reply); toast.success("Update submitted"); }
-      setText(""); setBlocker("");
+      setText(""); setBlocker(""); setAnswers({});
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Failed");
     } finally { setBusy(false); }
@@ -38,10 +46,17 @@ export default function DailyUpdate() {
           <CardTitle className="text-base">How was your day, {user.name?.split(" ")[0]}?</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          {tpl?.questions.map((q) => (
+            <div key={q.key}>
+              <Label>{q.label}{q.required ? " *" : ""}</Label>
+              <Textarea rows={2} value={answers[q.key] || ""} onChange={(e) => setAnswers({ ...answers, [q.key]: e.target.value })}
+                        placeholder={q.hint || ""} data-testid={`du-q-${q.key}`} />
+            </div>
+          ))}
           <Textarea
             data-testid="du-text"
-            rows={5}
-            placeholder="Type freely — AI will parse mood, urgency and a summary."
+            rows={tpl ? 2 : 5}
+            placeholder={tpl ? "Anything else? (optional)" : "Type freely — AI will parse mood, urgency and a summary."}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />

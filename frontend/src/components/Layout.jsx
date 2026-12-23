@@ -7,7 +7,7 @@ import {
   ClipboardTextIcon as ClipboardText, SignOutIcon as SignOut, ListIcon as List, XIcon as X, TrophyIcon as Trophy, ShieldCheckIcon as ShieldCheck, KanbanIcon as Kanban,
   LockKeyIcon as LockKey, EnvelopeSimpleIcon as Envelope, SunIcon as Sun, MoonIcon as Moon, DesktopIcon as Desktop,
   RobotIcon as Robot, TimerIcon as Timer, BrainIcon as Brain, BuildingsIcon as Buildings,
-  IdentificationBadgeIcon as Badge, BriefcaseIcon as Briefcase
+  IdentificationBadgeIcon as Badge, BriefcaseIcon as Briefcase, ChartBarIcon as ChartBar
 } from "@phosphor-icons/react";
 import { useWorkspace } from "../lib/workspace";
 import TimerWidget from "./TimerWidget";
@@ -84,6 +84,7 @@ function navFor(role, plan, has) {
   const out = [base[0], ...ai, ...base.slice(1)].filter(Boolean);
   if (plan !== "solo") out.push({ to: "/attendance", label: "Attendance", icon: Badge });
   if (["super_admin", "hr", "supervisor"].includes(role) || plan === "solo") out.push({ to: "/projects", label: "Projects", icon: Briefcase });
+  out.push({ to: "/analytics", label: "Analytics", icon: ChartBar });
   if (["super_admin", "hr"].includes(role)) out.push({ to: "/workspace", label: "Workspace", icon: Buildings });
   if (plan === "solo" && !out.some((it) => it.to === "/notifications")) out.push({ to: "/notifications", label: "Notifications", icon: Bell });
   return out;
@@ -97,6 +98,7 @@ export default function Layout({ children }) {
   const [pwOpen, setPwOpen] = useState(false);
   const [emOpen, setEmOpen] = useState(false);
   const { plan, has, pending, ws } = useWorkspace();
+  const brand = ws?.brand?.enabled ? ws.brand : null;
   const navigate = useNavigate();
   useEffect(() => {
     // Ctrl/⌘ + J opens Jarvis from anywhere
@@ -116,9 +118,11 @@ export default function Layout({ children }) {
     <aside className="w-64 fixed left-0 top-0 h-screen border-r border-slate-200 bg-white dark:bg-zinc-900 dark:border-zinc-800 z-40 flex flex-col">
       <div className="px-5 py-5 border-b border-slate-200 dark:border-zinc-800">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-md flex items-center justify-center font-bold text-white ai-gradient-ring">W</div>
+          {brand?.logo_url ? <img src={brand.logo_url} alt="" className="h-8 max-w-[64px] object-contain" />
+            : <div className={`w-8 h-8 rounded-md flex items-center justify-center font-bold text-white ${brand?.primary_color ? "" : "ai-gradient-ring"}`}
+                   style={brand?.primary_color ? { background: brand.primary_color } : undefined}>{(brand?.name || "W")[0]}</div>}
           <div>
-            <div className="font-semibold text-sm tracking-tight">Smart WorkLog</div>
+            <div className="font-semibold text-sm tracking-tight" data-testid="brand-name-sidebar">{brand?.name || "Smart WorkLog"}</div>
             <div className="label-eyebrow">AI</div>
           </div>
         </div>

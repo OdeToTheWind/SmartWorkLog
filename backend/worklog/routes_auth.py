@@ -6,7 +6,7 @@ from typing import Dict, Any
 from plans import PLANS, DEFAULT_SETTINGS, billing_enabled
 from worklog.config import GEMINI_API_KEY
 from worklog.database import db
-from worklog.common import LoginIn, RegisterCompanyIn, TokenUser, _LOGIN_FAILS, _login_key, api, audit, check_login_rate, check_password_strength, current_user, email_query, gen_id, hash_password, make_token, norm_email, now_iso, verify_password
+from worklog.common import PASSWORD_LOGIN_HOOKS, LoginIn, RegisterCompanyIn, TokenUser, _LOGIN_FAILS, _login_key, api, audit, check_login_rate, check_password_strength, current_user, email_query, gen_id, hash_password, make_token, norm_email, now_iso, verify_password
 
 # ---------- ROUTES: AUTH ----------
 APP_VERSION = os.environ.get("APP_VERSION", "2.0.0")
@@ -76,6 +76,8 @@ async def login(body: LoginIn, request: Request):
         _LOGIN_FAILS.setdefault(key, []).append(time.time())
         raise HTTPException(401, "Invalid credentials")
     _LOGIN_FAILS.pop(key, None)
+    for hook in PASSWORD_LOGIN_HOOKS:
+        await hook(u)
     token = make_token(u)
     u.pop("password_hash", None)
     return {"token": token, "user": u}

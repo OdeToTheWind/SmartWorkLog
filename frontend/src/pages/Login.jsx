@@ -21,7 +21,22 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [catalog, setCatalog] = useState(null);
-  useEffect(() => { api.get("/public/plans").then((r) => setCatalog(r.data)).catch(() => {}); }, []);
+  const [brand, setBrand] = useState(null);
+  const [sso, setSso] = useState(null);
+  useEffect(() => {
+    api.get("/public/plans").then((r) => setCatalog(r.data)).catch(() => {});
+    api.get("/public/branding", { params: { host: window.location.hostname } }).then((r) => r.data.branded && setBrand(r.data)).catch(() => {});
+  }, []);
+  // Does this email's company sign in with Google / Microsoft? Asked once the address looks complete.
+  useEffect(() => {
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) { setSso(null); return; }
+    const t = setTimeout(() => api.get("/sso/discover", { params: { email } }).then((r) => setSso(r.data.sso ? r.data : null)).catch(() => {}), 400);
+    return () => clearTimeout(t);
+  }, [email]);
+  const startSso = async () => {
+    try { const { data } = await api.get("/sso/start", { params: { email } }); window.location.assign(data.url); }
+    catch (e) { toast.error(e?.response?.data?.detail || "Single sign-on failed"); }
+  };
   const billed = !!catalog?.billing_enabled;
 
   const doLogin = async (e) => {
@@ -55,9 +70,10 @@ export default function Login() {
         <div className="mb-4"><ApkDownloadBanner /></div>
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 mb-3">
-            <div className="w-10 h-10 rounded-md flex items-center justify-center font-bold text-white" style={{ background: "#0F172A" }}>W</div>
+            {brand?.logo_url ? <img src={brand.logo_url} alt="" className="h-10 max-w-[140px] object-contain" />
+              : <div className="w-10 h-10 rounded-md flex items-center justify-center font-bold text-white" style={{ background: brand?.primary_color || "#0F172A" }}>{(brand?.name || "W")[0]}</div>}
             <div className="text-left">
-              <div className="font-semibold tracking-tight text-lg">Smart WorkLog</div>
+              <div className="font-semibold tracking-tight text-lg" data-testid="login-brand">{brand?.name || "Smart WorkLog"}</div>
               <div className="label-eyebrow">AI workforce</div>
             </div>
           </div>
@@ -81,9 +97,15 @@ export default function Login() {
                 <Label htmlFor="password">Password</Label>
                 <Input id="password" data-testid="login-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
               </div>
-              <Button type="submit" disabled={loading} className="w-full" data-testid="login-submit">
-                {loading ? "Signing in..." : "Sign in"}
+              {sso && (
+                <Button type="button" onClick={startSso} className="w-full" data-testid="login-sso">
+                  Continue with {sso.provider === "google" ? "Google" : "Microsoft"}
+                </Button>
+              )}
+              <Button type="submit" disabled={loading} variant={sso ? "outline" : "default"} className="w-full" data-testid="login-submit">
+                {loading ? "Signing in..." : sso?.required ? "Admin sign-in with password" : sso ? "Sign in with password" : "Sign in"}
               </Button>
+              {sso?.required && <p className="text-xs text-slate-500 dark:text-zinc-400 text-center">Your company signs in with {sso.provider === "google" ? "Google" : "Microsoft"}. Admins can still use their password.</p>}
             </form>
           </TabsContent>
 

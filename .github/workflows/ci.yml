@@ -28,7 +28,7 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r requirements.txt pyflakes "moto[s3]"
       - name: Lint (pyflakes)
-        run: python -m pyflakes server.py worker.py manage.py advanced.py projects.py leave_policies.py billing.py seed.py plans.py storage.py worklog tests
+        run: python -m pyflakes *.py worklog tests
       - name: Tests (in-memory MongoDB, no network or secrets needed)
         run: python -m pytest tests -q -p no:cacheprovider
 

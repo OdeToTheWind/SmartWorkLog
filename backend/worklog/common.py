@@ -6,7 +6,8 @@ from pydantic import BaseModel, EmailStr
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone, timedelta, date
 from plans import PLANS, plan_of, has_feature, seat_limit
-from worklog.config import JWT_SECRET
+import base64
+from worklog.config import JWT_SECRET, PUBLIC_BASE_URL
 from worklog.database import db
 
 api = APIRouter(prefix="/api")
@@ -112,6 +113,7 @@ class DailyUpdateIn(BaseModel):
     in_progress_task_ids: List[str] = []
     blocker_text: Optional[str] = None
     mood_score: Optional[int] = None  # 1-5
+    answers: Dict[str, str] = {}      # replies to the company's daily-update template (roadmap 3.5)
 
 class LeaveIn(BaseModel):
     start_date: str
@@ -182,6 +184,22 @@ def require_roles(*roles: str):
 # ---------- EXTENSION HOOKS (filled by advanced.py) ----------
 # async fn(task_before: dict, updates: dict, actor: TokenUser) — called after a task is updated
 TASK_UPDATE_HOOKS: List[Any] = []
+async def brand_of(company_id: str, with_logo: bool = False) -> Dict[str, Any]:
+    """The company's branding for reports and messages (roadmap 3.6); the product's own when not switched on."""
+    c = await db.companies.find_one({"id": company_id}, {"_id": 0}) or {}
+    b = c.get("branding") or {}
+    if not has_feature(c, "branding"):
+        return {"enabled": False, "name": c.get("name", ""), "primary_color": None, "logo_url": None, "email_from_name": None}
+    out = {"enabled": True, "name": b.get("app_name") or c.get("name", ""), "primary_color": b.get("primary_color"),
+           "email_from_name": b.get("email_from_name") or b.get("app_name") or c.get("name", ""),
+           "logo_url": f"{PUBLIC_BASE_URL}/api/public/branding/{company_id}/logo?v={b['logo']['version']}"
+           if b.get("logo") and PUBLIC_BASE_URL else None}
+    if with_logo and b.get("logo"):
+        out["logo_bytes"] = base64.b64decode(b["logo"]["data"])
+    return out
+
+# async fn(user_doc: dict) — runs after a correct password, may refuse password sign-in (sso.py enforces SSO)
+PASSWORD_LOGIN_HOOKS: List[Any] = []
 # async fn(leave_doc: dict, actor: TokenUser) -> Optional[dict] — validate / enrich a leave request before it is
 # saved (may raise HTTPException); returned dicts are merged into the document (leave_policies.py)
 LEAVE_REQUEST_HOOKS: List[Any] = []

@@ -465,6 +465,9 @@ ETA: **~1–2 hours**, including DNS propagation.
 | [`docs/OPERATIONS.md`](./docs/OPERATIONS.md)   | Own hosting checklist: health checks, error tracking, backups            |
 | [`docs/BILLING.md`](./docs/BILLING.md)         | Razorpay / Stripe setup, trials, read-only lock                          |
 | [`docs/HELP.md`](./docs/HELP.md)               | Customer help guide (for people using a workspace)                       |
+| [`docs/WHATSAPP.md`](./docs/WHATSAPP.md)       | WhatsApp Business setup (Meta Cloud API)                                 |
+| [`docs/SSO.md`](./docs/SSO.md)                 | Google Workspace / Microsoft sign-in setup                               |
+| [`docs/BRANDING.md`](./docs/BRANDING.md)       | Branding add-on: switching it on, subdomains                             |
 | [`docs/setup-kit/`](./docs/setup-kit/README.md) | One-day onboarding checklist + CSV templates                            |
 | [`ROADMAP.md`](./ROADMAP.md)                   | 29-item development roadmap and status                                   |
 | [`MIGRATION.md`](./MIGRATION.md)               | Step-by-step Emergent → self-hosted VPS playbook (Pattern C)             |

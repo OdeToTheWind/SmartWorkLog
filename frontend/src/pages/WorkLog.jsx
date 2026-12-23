@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useWorkspace, downloadFile, fmtMinutes } from "../lib/workspace";
 import { sendOrQueue } from "../lib/offline";
+import CalendarImport from "../components/CalendarImport";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -215,6 +216,8 @@ export default function WorkLog() {
           )}
         </CardContent>
       </Card>
+
+      <CalendarImport projects={projects} onLogged={loadSheet} />
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">

@@ -24,6 +24,8 @@ import Autopilot from "./pages/Autopilot";
 import Workspace from "./pages/Workspace";
 import Attendance from "./pages/Attendance";
 import Projects from "./pages/Projects";
+import Analytics from "./pages/Analytics";
+import SsoCallback from "./pages/SsoCallback";
 import Landing from "./pages/public/Landing";
 import Pricing from "./pages/public/Pricing";
 import Legal from "./pages/public/Legal";
@@ -59,6 +61,7 @@ function App() {
             <Toaster position="top-right" richColors />
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/sso" element={<SsoCallback />} />
               <Route path="/" element={<Home />} />
               <Route path="/welcome" element={<Landing />} />
               <Route path="/pricing" element={<Pricing />} />
@@ -78,6 +81,7 @@ function App() {
               <Route path="/workspace" element={<Protected><Workspace /></Protected>} />
               <Route path="/attendance" element={<Protected><Attendance /></Protected>} />
               <Route path="/projects" element={<Protected><Projects /></Protected>} />
+              <Route path="/analytics" element={<Protected><Analytics /></Protected>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </BrowserRouter>

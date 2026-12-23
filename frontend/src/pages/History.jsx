@@ -8,6 +8,7 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import Connections from "../components/Connections";
 import { toast } from "sonner";
 
 export default function History() {
@@ -120,6 +121,8 @@ export default function History() {
           <div className="text-xs text-slate-500 dark:text-zinc-400 mt-2">Telegram replies and AI-generated text use this language.</div>
         </CardContent>
       </Card>
+
+      <Connections />
 
       <Card data-testid="telegram-card">
         <CardHeader><CardTitle className="text-base">Telegram (MOCKED until bot token is set)</CardTitle></CardHeader>

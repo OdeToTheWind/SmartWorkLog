@@ -12,7 +12,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 
 import server as core  # loads .env and registers every module
-from plans import PLANS
+from plans import ADDONS, PLANS
 
 
 async def main(argv=None):
@@ -24,6 +24,8 @@ async def main(argv=None):
     sub.add_parser("list-companies")
     sd = sub.add_parser("seed-demo"); sd.add_argument("name"); sd.add_argument("--plan", default="business")
     sd.add_argument("--email"); sd.add_argument("--password")
+    ad = sub.add_parser("set-addon"); ad.add_argument("company_id"); ad.add_argument("addon", choices=list(ADDONS))
+    ad.add_argument("state", choices=["on", "off"])
     pc = sub.add_parser("purge-company"); pc.add_argument("company_id"); pc.add_argument("--yes", action="store_true")
     a = p.parse_args(argv)
     db = core.db
@@ -57,6 +59,10 @@ async def main(argv=None):
         until = datetime.now(timezone.utc) + timedelta(days=a.days)
         await db.companies.update_one({"id": a.company_id}, {"$set": {"trial_ends_at": until.isoformat()}})
         print(f"{company['name']}: trial until {until.date()}")
+    elif a.cmd == "set-addon":
+        op = "$addToSet" if a.state == "on" else "$pull"
+        await db.companies.update_one({"id": a.company_id}, {op: {"addons": a.addon}})
+        print(f"{company['name']}: {a.addon} add-on {a.state}")
     elif a.cmd == "purge-company":
         if not a.yes:
             raise SystemExit("add --yes to delete every record of this company")

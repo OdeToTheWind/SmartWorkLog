@@ -107,7 +107,10 @@ async def get_workspace(u: TokenUser = Depends(current_user)):
     users = await db.users.count_documents({"company_id": u.company_id, "active": True})
     return {
         "company": {"id": company.get("id"), "name": company.get("name"), "plan": key},
-        "plan": public_plan(key),
+        # add-ons a company bought count as features of its plan here, so the app shows them
+        "plan": {**public_plan(key), "features": [f for f in FEATURES if has_feature(company, f)]},
+        "addons": company.get("addons") or [],
+        "brand": await core.brand_of(u.company_id),
         "settings": settings_of(company),
         "usage": {"active_users": users, "ai_requests_today": await _ai_used_today(u.company_id)},
         "plans": [public_plan(k) for k in PLAN_ORDER],
@@ -1242,7 +1245,7 @@ async def _telegram_hook(user_doc: dict, text: str) -> Optional[str]:
     if m:  # explicit human command → logs directly
         mins = float(m.group(1)) * (60 if m.group(2) == "h" else 1)
         try:
-            e = await _create_manual_entry(u, ManualEntryIn(date=core.today_utc().isoformat(), minutes=mins, note=raw.split(None, 2)[2] if len(raw.split(None, 2)) > 2 else None), "telegram")
+            e = await _create_manual_entry(u, ManualEntryIn(date=core.today_utc().isoformat(), minutes=mins, note=raw.split(None, 2)[2] if len(raw.split(None, 2)) > 2 else None), user_doc.get("_channel", "telegram"))
         except HTTPException as ex:
             return str(ex.detail)
         return f"⏱ Logged {e['minutes']:g} min for today."
