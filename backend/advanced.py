@@ -1008,7 +1008,8 @@ def _gemini_tool_turn(system: str, contents: list):
     config = types.GenerateContentConfig(
         system_instruction=system, tools=[types.Tool(function_declarations=decls)],
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True))
-    return core._gemini_client.models.generate_content(model=AI_MODEL, contents=contents, config=config)
+    from worklog import ai as _ai  # read the live client (it is created lazily)
+    return _ai._gemini_client.models.generate_content(model=AI_MODEL, contents=contents, config=config)
 
 
 async def _jarvis_gemini(u: TokenUser, message: str, history: List[ChatTurn], proposals: list, used: list) -> Optional[str]:

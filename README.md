@@ -138,6 +138,7 @@ All AI features follow one rule: **AI suggests, a human confirms.** Anything tha
 ```
 
 - **Multi-tenancy**: every collection has a `company_id` field; all queries automatically filter by the JWT's company_id claim
+- **Code layout**: `backend/worklog/` package (config, database, auth/common, routes per area, Telegram, reports, lifecycle), product modules `advanced.py` / `billing.py` / `seed.py`, a separate `worker.py` for scheduled jobs — see [`docs/OPERATIONS.md`](./docs/OPERATIONS.md)
 - **AI**: direct `google-genai` SDK call to Google's Gemini 2.5 Flash with the user's `GEMINI_API_KEY`
 - **Object storage**: pluggable (`backend/storage.py`) — any S3-compatible bucket (`STORAGE_BACKEND=s3`: AWS S3, Cloudflare R2, Backblaze B2, MinIO), a local folder (`STORAGE_BACKEND=local`) or Emergent's managed storage (`EMERGENT_LLM_KEY`)
 

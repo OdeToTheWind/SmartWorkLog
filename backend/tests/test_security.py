@@ -13,13 +13,13 @@ def test_weak_and_leaked_jwt_secret_rejected():
     import importlib, os, sys, pytest
     old = os.environ["JWT_SECRET"]
     os.environ["JWT_SECRET"] = "smart-worklog-ai-secret-change-in-prod-9f8a7b6c5d4e3f2a1"
-    [sys.modules.pop(m, None) for m in ("server", "advanced", "billing", "seed")]
+    [sys.modules.pop(m, None) for m in list(sys.modules) if m in ("server", "advanced", "billing", "seed") or m.startswith("worklog")]
     try:
         with pytest.raises(RuntimeError):
             importlib.import_module("server")
     finally:
         os.environ["JWT_SECRET"] = old
-        [sys.modules.pop(m, None) for m in ("server", "advanced", "billing", "seed")]
+        [sys.modules.pop(m, None) for m in list(sys.modules) if m in ("server", "advanced", "billing", "seed") or m.startswith("worklog")]
 
 
 def test_login_is_case_insensitive_and_password_min(company):

@@ -10,7 +10,7 @@ The step-by-step move off Emergent is in [`VERCEL_DEPLOYMENT.md`](../VERCEL_DEPL
 - [ ] Error tracking: create a Sentry project, set `SENTRY_DSN` (the backend already depends on `sentry-sdk`). Personal data is not sent (`send_default_pii=False`).
 - [ ] Uptime: point UptimeRobot / Better Stack at `https://api.<yourdomain>/api/health` every 1–5 min. It returns **200** when the database answers and **503** otherwise, with `version`, `uptime_s` and which storage / AI mode is active. Use the same path as the Railway health check.
 - [ ] Backups (below), with a **tested** restore.
-- [ ] Scheduled jobs: set `SCHEDULER_ENABLED=true` on exactly **one** backend instance, or call the `/api/cron/*` endpoints from Make.com / a cron service.
+- [ ] Scheduled jobs (digest, weekly PDF, autopilot, retention, demo clean-up): run **`python worker.py`** as a separate service with `SCHEDULER_ENABLED=false` on the web servers — or, for a single small server, `SCHEDULER_ENABLED=true` there instead. Every firing takes a database lock (`job_runs`), so a job never runs twice even if both are on. `python worker.py --list` shows the jobs; `--run <job_id>` runs one now.
 
 ## Backups
 MongoDB Atlas paid tiers include continuous backups — turn them on and still keep your own copy:
@@ -24,3 +24,6 @@ MongoDB Atlas paid tiers include continuous backups — turn them on and still k
 ```
 
 `backup_mongo.sh` keeps 14 days locally (`KEEP_DAYS`) and copies each archive off-site when `BACKUP_S3_URI` is set. Attachments live in your bucket: enable bucket versioning or lifecycle rules there.
+
+## Code layout
+`backend/server.py` only assembles the app. The core is the `backend/worklog/` package: `config`, `database`, `common` (router, auth, scoping, audit), `ai`, `routes_auth`, `routes_people`, `routes_tasks`, `routes_updates`, `files`, `telegram_bot`, `reports`, `lifecycle` (start-up, scheduler). Product modules sit beside it: `advanced.py` (plans, work log, Jarvis, autopilot), `billing.py`, `seed.py`; operator tools: `manage.py`, `worker.py`.

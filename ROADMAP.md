@@ -24,7 +24,7 @@ Status: ✅ done in code · 🟡 code ready, needs an owner step · ⏳ not star
 ## Phase 2 — Core features for first customers (months 2–4)
 | # | Item | Depends on | Status |
 |---|---|---|---|
-| 2.0 | Tidy the backend | 0.4 | ⏳ |
+| 2.0 | Tidy the backend | 0.4 | ✅ `server.py` split into the `worklog/` package (same 90 routes, same order); `worker.py` runs jobs outside the web process; per-firing database lock for multi-server safety |
 | 2.1 | Per-team and per-person policies | 2.0 | ⏳ |
 | 2.2 | Work mode and attendance | 2.1 | ⏳ |
 | 2.3 | Offline logging | — | ⏳ |
