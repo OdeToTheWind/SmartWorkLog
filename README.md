@@ -484,4 +484,4 @@ ETA: **~1–2 hours**, including DNS propagation.
 
 ## License
 
-Proprietary — Smart WorkLog AI, built by Hakuna Matata.
+Proprietary — Smart WorkLog AI, built and owned by Bhargavi Badal. All rights reserved.

@@ -72,7 +72,7 @@ WDS_SOCKET_PORT=443
 
 | Account                 | Email                          | Password    | Role        | Notes                                  |
 | ----------------------- | ------------------------------ | ----------- | ----------- | -------------------------------------- |
-| **HR (real, demo)**     | `hr@example.com`     | `<password>`| `hr`        | Company Hakuna Matata, IST timezone    |
+| **HR (real, demo)**     | `hr@example.com`     | `<password>`| `hr`        | Company Acme Corp, IST timezone    |
 | Super Admin (test)      | `admin@acme.com`               | `<password>`  | `super_admin` | Test company Acme with seeded data    |
 
 ---
@@ -135,7 +135,7 @@ curl -X POST "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/deleteWebhook"
 {
   "type": "daily_digest",
   "company_id": "uuid",
-  "company_name": "Hakuna Matata",
+  "company_name": "Acme Corp",
   "timezone": "Asia/Kolkata",
   "digest": "Our team had a productive day...",
   "hr_recipients": [
@@ -150,7 +150,7 @@ curl -X POST "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/deleteWebhook"
 {
   "type": "weekly_pdf",
   "company_id": "uuid",
-  "company_name": "Hakuna Matata",
+  "company_name": "Acme Corp",
   "file_id": "uuid",
   "file_url": "https://task-intelligence-13.emergent.host/api/files/<uuid>",
   "size_bytes": 14823,

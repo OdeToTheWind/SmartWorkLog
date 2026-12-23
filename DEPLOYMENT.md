@@ -235,14 +235,14 @@ If a deploy breaks production:
 ## Custom domain
 
 1. Emergent dashboard → project → **Custom Domain** tab
-2. Enter your domain (e.g. `worklog.hakunamatata.com`)
+2. Enter your domain (e.g. `worklog.example.com`)
 3. Emergent gives you a CNAME / TXT record to add to your DNS provider
 4. Wait for DNS propagation (~5–60 minutes)
 5. Update env vars to match:
    ```
-   PUBLIC_BASE_URL=https://worklog.hakunamatata.com
-   CORS_ORIGINS=https://worklog.hakunamatata.com
-   REACT_APP_BACKEND_URL=https://worklog.hakunamatata.com
+   PUBLIC_BASE_URL=https://worklog.example.com
+   CORS_ORIGINS=https://worklog.example.com
+   REACT_APP_BACKEND_URL=https://worklog.example.com
    ```
 6. Re-register Telegram webhook (see [§B](#b-verify-telegram-webhook-moved-to-production))
 7. Update both Make.com scenarios' URLs
@@ -488,4 +488,4 @@ If you enable the Jira integration (P1 feature), after deploy:
 
 ## License
 
-Proprietary — Smart WorkLog AI, built by Hakuna Matata.
+Proprietary — Smart WorkLog AI, built and owned by Bhargavi Badal. All rights reserved.
